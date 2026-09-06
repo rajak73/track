@@ -6,7 +6,7 @@ import { clientIp, rateLimit } from "@/lib/api";
 export async function GET(req: NextRequest, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
   if (!/^[a-z0-9]{4,32}$/i.test(code)) return new NextResponse("Not found", { status: 404 });
-  if (!rateLimit(`click:${clientIp(req)}`, 300))
+  if (!(await rateLimit(`click:${clientIp(req)}`, 300)))
     return new NextResponse("Slow down", { status: 429 });
   const existing = req.cookies.get("gos_vid")?.value;
   // WhatsApp clicks go through the attribution bridge: the touch is committed before the

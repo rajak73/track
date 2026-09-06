@@ -7,7 +7,7 @@ import { clientIp, ok, rateLimit, withPublic } from "@/lib/api";
 
 /** Lead form / CRM webhook. Signed with WEBHOOK_SHARED_SECRET (HMAC-SHA256 of raw body). */
 export const POST = withPublic<{ brandId: string }>(async ({ req, params }) => {
-  if (!rateLimit(`lead-webhook:${clientIp(req)}`, 120))
+  if (!(await rateLimit(`lead-webhook:${clientIp(req)}`, 120)))
     return Response.json(
       { ok: false, error: { code: "RATE_LIMITED", message: "Too many requests" } },
       { status: 429 },

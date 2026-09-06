@@ -3,6 +3,7 @@ import {
   aiStatus,
   getProviderHealth,
   summarizeProviders,
+  evaluateAlerts,
   PROVIDER_STATE_LABELS,
 } from "@growthos/core";
 import { jobDriver } from "@growthos/jobs";
@@ -30,6 +31,7 @@ export default async function AdminPage() {
   const a = await getAdminOverview(user.id);
   const ai = aiStatus();
   const providers = getProviderHealth();
+  const alerts = await evaluateAlerts();
   const providerSummary = summarizeProviders(providers);
   const stateVariant: Record<string, "success" | "warning" | "destructive" | "muted"> = {
     LIVE: "success",
@@ -47,6 +49,33 @@ export default async function AdminPage() {
         title="Admin"
         description={`Job driver: ${jobDriver()} · AI mode: ${ai.mode} (${ai.llm}) · super-admin only.`}
       />
+      {alerts.length ? (
+        <Card className="mb-5 border-amber-300/60">
+          <CardHeader>
+            <CardTitle>Operational alerts</CardTitle>
+            <CardDescription>
+              Conditions worth acting on right now. Nothing here is inferred — each one is computed
+              from stored rows.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {alerts.map((a) => (
+              <div key={a.key} className="flex gap-3 rounded-lg border p-3 text-sm">
+                <Badge variant={a.severity === "CRITICAL" ? "destructive" : "warning"}>
+                  {a.severity}
+                </Badge>
+                <div>
+                  <div className="font-medium">{a.title}</div>
+                  <div className="text-muted-foreground text-xs">{a.detail}</div>
+                  <div className="mt-1 text-xs">
+                    <span className="font-medium">Do:</span> {a.action}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
       <Card className="mb-5">
         <CardHeader>
           <CardTitle>Provider health</CardTitle>

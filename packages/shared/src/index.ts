@@ -14,3 +14,4 @@ export * from "./reel-architecture";
 export * from "./salon";
 export * from "./env-guards";
 export * from "./config";
+export * from "./observability";
