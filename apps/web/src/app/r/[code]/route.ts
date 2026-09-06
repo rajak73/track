@@ -2,6 +2,19 @@ import { NextResponse, type NextRequest } from "next/server";
 import { recordClick, resolveWhatsappClick } from "@growthos/core";
 import { clientIp, rateLimit } from "@/lib/api";
 
+/**
+ * The visitor cookie is the weakest link in attribution, so it is httpOnly (no script can
+ * read it), sameSite=lax (it must survive the cross-site hop from Instagram) and secure
+ * wherever the app is served over https.
+ */
+const VISITOR_COOKIE = {
+  maxAge: 60 * 60 * 24 * 180,
+  sameSite: "lax",
+  path: "/",
+  httpOnly: true,
+  secure: (process.env.APP_URL ?? "").startsWith("https://"),
+} as const;
+
 /** Tracking redirect: records a click (with a visitor cookie) and redirects to the destination. */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
@@ -19,13 +32,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ code: strin
   });
   if (wa) {
     const res = NextResponse.redirect(wa.destination, 302);
-    if (!existing)
-      res.cookies.set("gos_vid", wa.visitorId, {
-        maxAge: 60 * 60 * 24 * 180,
-        sameSite: "lax",
-        path: "/",
-        httpOnly: true,
-      });
+    if (!existing) res.cookies.set("gos_vid", wa.visitorId, VISITOR_COOKIE);
     return res;
   }
   const r = await recordClick(code, {
@@ -38,12 +45,6 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ code: strin
   let dest = r.link.destinationUrl;
   if (!/^https?:\/\//.test(dest)) dest = `https://${dest}`;
   const res = NextResponse.redirect(dest, 302);
-  if (!existing)
-    res.cookies.set("gos_vid", r.visitorId, {
-      maxAge: 60 * 60 * 24 * 180,
-      sameSite: "lax",
-      path: "/",
-      httpOnly: true,
-    });
+  if (!existing) res.cookies.set("gos_vid", r.visitorId, VISITOR_COOKIE);
   return res;
 }

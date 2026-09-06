@@ -1,0 +1,128 @@
+name: CI
+
+# Fast gates on every push; the browser suite runs separately because it costs minutes.
+# No secrets are used: every provider runs mocked, which is exactly how CI should exercise it.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_ENV: test
+  NODE_ENV: test
+  DATABASE_URL: postgresql://postgres:postgres@localhost:5432/growthos_ci
+  TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/growthos_test
+  AUTH_SECRET: ci-secret-that-is-at-least-32-characters
+  APP_URL: http://localhost:3000
+  JOB_DRIVER: inline
+  AI_PROVIDER: mock
+  STORAGE_DRIVER: local
+
+jobs:
+  static:
+    name: format · lint · typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @growthos/db generate
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  test:
+    name: unit · integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: growthos_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @growthos/db generate
+      - name: Create the test database
+        run: psql "$DATABASE_URL" -c 'CREATE DATABASE growthos_test;'
+      - run: pnpm db:deploy
+      - run: pnpm test:unit
+      - run: pnpm test:integration
+      - name: Migration safety
+        run: ./scripts/migration-check.sh
+        env:
+          MIGRATION_CHECK_BASE_URL: postgresql://postgres:postgres@localhost:5432
+
+  build:
+    name: production build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+  e2e:
+    name: browser suite
+    runs-on: ubuntu-latest
+    # Minutes, not seconds: run on main and when a pull request asks for it by label.
+    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'e2e')
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: growthos_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      APP_ENV: development
+      NODE_ENV: development
+      DEMO_MODE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @growthos/db generate
+      - run: pnpm db:deploy
+      - run: pnpm db:seed
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
