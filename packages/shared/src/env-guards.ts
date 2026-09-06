@@ -4,7 +4,7 @@
  * Production data must not be destroyable by a development command, and demo data must not
  * silently enter a real customer workspace.
  */
-import { AppError } from "@growthos/shared";
+import { AppError } from "./errors";
 
 export type Environment = "development" | "test" | "staging" | "production";
 

@@ -1,12 +1,12 @@
 import { prisma } from "@growthos/db";
-import { authorizeBrand, getStorage } from "@growthos/core";
+import { authorizeBrand, getStorage, tenantMediaKey } from "@growthos/core";
 import { ALLOWED_UPLOAD_MIME, MAX_UPLOAD_BYTES, sniffMime } from "@growthos/integrations";
 import { randomCode, ValidationError } from "@growthos/shared";
 import { ok, withAuth } from "@/lib/api";
 
 /** Multipart upload with size + sniffed MIME validation. */
 export const POST = withAuth<{ brandId: string }>(async ({ req, user, params }) => {
-  await authorizeBrand(user.id, params.brandId, "brand:update");
+  const ctx = await authorizeBrand(user.id, params.brandId, "brand:update");
   const form = await req.formData();
   const file = form.get("file");
   if (!(file instanceof File)) throw new ValidationError("file is required");
@@ -16,7 +16,12 @@ export const POST = withAuth<{ brandId: string }>(async ({ req, user, params }) 
   const sniffed = sniffMime(bytes);
   const allowed = sniffed ? ALLOWED_UPLOAD_MIME[sniffed] : undefined;
   if (!sniffed || !allowed) throw new ValidationError("Unsupported or unrecognised file type");
-  const key = `brands/${params.brandId}/uploads/${Date.now()}-${randomCode(6)}.${allowed.ext}`;
+  const key = tenantMediaKey({
+    organizationId: ctx.organizationId,
+    brandId: params.brandId,
+    scope: "uploads",
+    name: `${Date.now()}-${randomCode(6)}.${allowed.ext}`,
+  });
   const obj = await getStorage().put(key, bytes, sniffed);
   const asset = await prisma.mediaAsset.create({
     data: {

@@ -90,7 +90,8 @@ describe("RULE-06 guard: generated explanations avoid causal phrasing", () => {
       );
       expect(containsCausalClaim(r.explanation)).toBe(false);
     }
-  });
+    // Drives the mock generator repeatedly; asserts wording, not latency.
+  }, 30_000);
 
   it("brand insights never claim causation", async () => {
     const { deriveBrandInsights } = await import("./insights");
@@ -126,5 +127,6 @@ describe("RULE-06 guard: generated explanations avoid causal phrasing", () => {
       expect(containsCausalClaim(i.explanation)).toBe(false);
       expect(containsCausalClaim(i.title)).toBe(false);
     }
-  });
+    // Same: mock-generated insight text, not a performance assertion.
+  }, 30_000);
 });

@@ -714,6 +714,12 @@ model MediaAsset {
   height      Int?
   durationSec Float?
   source      String    @default("UPLOAD") // UPLOAD | GENERATED | RENDERED | SEED
+  /// Lifecycle state (production activation §8): UPLOADED | PROCESSING | READY | FAILED |
+  /// ARCHIVED | DELETED. Only intermediates are ever cleaned up automatically; a
+  /// customer-approved source asset is never deleted by a policy.
+  lifecycle   String    @default("READY")
+  /// Set when the bytes have been removed from object storage but the row is kept for history.
+  purgedAt    DateTime?
   /// Semantic type from the vertical asset vocabulary (BEFORE_AFTER, FOOD_IMAGE, ...).
   /// `kind` stays the technical media type; this is what the creative router reasons about.
   assetType   String?

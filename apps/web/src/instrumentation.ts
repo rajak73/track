@@ -7,7 +7,7 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  const { assertBootConfig, describeConfig } = await import("@growthos/core");
+  const { assertBootConfig, describeConfig } = await import("@growthos/shared");
   const report = assertBootConfig();
   for (const warning of report.warnings) {
     console.warn(

@@ -9,9 +9,10 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@growthos/shared": "workspace:*",
-    "@growthos/db": "workspace:*",
     "@aws-sdk/client-s3": "^3.1127.0",
+    "@aws-sdk/s3-request-presigner": "^3.1127.0",
+    "@growthos/db": "workspace:*",
+    "@growthos/shared": "workspace:*",
     "cheerio": "^1.2.0",
     "zod": "^4.5.4"
   }

@@ -18,6 +18,7 @@ import {
   recomputeLeadAttribution,
   refreshBrandInsights,
   sendOpportunityDigest,
+  sweepMedia,
   type ExtractionSource,
 } from "@growthos/core";
 import type { JobType } from "@growthos/shared";
@@ -46,6 +47,7 @@ export interface JobPayloads {
   REPORT_GENERATION: { brandId: string };
   WHATSAPP_DIGEST: { brandId: string; toNumber?: string };
   PERFORMANCE_DATASET_SYNC: { brandId?: string; publicationId?: string };
+  MEDIA_CLEANUP: { dryRun?: boolean };
 }
 
 export type JobHandler<T extends JobType> = (
@@ -141,6 +143,15 @@ export const handlers: { [K in JobType]: JobHandler<K> } = {
   WHATSAPP_DIGEST: async (p) => {
     const m = await sendOpportunityDigest(p.brandId, p.toNumber);
     return { sent: Boolean(m), messageId: m?.id };
+  },
+  MEDIA_CLEANUP: async (p) => {
+    const r = await sweepMedia({ dryRun: p.dryRun ?? false });
+    return {
+      scanned: r.scanned,
+      deleted: r.deleted,
+      bytesReclaimed: r.bytesReclaimed,
+      dryRun: r.dryRun,
+    };
   },
   PERFORMANCE_DATASET_SYNC: async (p) => {
     if (p.publicationId) return { record: (await syncPerformanceRecord(p.publicationId))?.id };

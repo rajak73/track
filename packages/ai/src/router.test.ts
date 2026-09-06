@@ -134,7 +134,8 @@ describe("ModelRouter", () => {
       { organizationId: "o" },
     );
     expect(vid.placeholder).toBe(true);
-  });
+    // sharp and the WAV encoder are cold on first use; this asserts output shape, not speed.
+  }, 30_000);
 });
 
 describe("pricing", () => {

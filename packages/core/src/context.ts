@@ -8,6 +8,16 @@ import {
   type UsageRecorder,
 } from "@growthos/ai";
 import { getStorage } from "@growthos/integrations";
+export {
+  parseStorageKey,
+  verifyStorageSignature,
+  signStorageKey,
+  tenantMediaKey,
+  publicMediaKey,
+  DEFAULT_SIGNED_URL_TTL_SEC,
+  type ObjectMetadata,
+  type StorageScope,
+} from "@growthos/integrations";
 
 /** Persists every AI call as a Generation row (cost observability). */
 export class PrismaUsageRecorder implements UsageRecorder {
