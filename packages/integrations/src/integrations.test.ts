@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   decryptSecret,
   encryptSecret,
@@ -186,5 +186,34 @@ describe("storage", () => {
     const obj = await driver.put("brand/a.txt", Buffer.from("hi"), "text/plain");
     expect(obj.url).toBe("http://localhost:3000/media/brand/a.txt");
     expect((await driver.get("brand/a.txt"))?.toString()).toBe("hi");
+  });
+});
+
+describe("token encryption key handling", () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+
+  it("refuses a derived key in staging and production", () => {
+    delete process.env.TOKEN_ENCRYPTION_KEY;
+    process.env.APP_ENV = "staging";
+    process.env.AUTH_SECRET = "a".repeat(40);
+    expect(() => encryptSecret("token")).toThrow(/TOKEN_ENCRYPTION_KEY is required/);
+  });
+
+  it("round-trips with an explicit key", () => {
+    process.env.APP_ENV = "production";
+    process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 3).toString("base64");
+    const payload = encryptSecret("ya29.some-oauth-token");
+    expect(payload).not.toContain("ya29");
+    expect(decryptSecret(payload)).toBe("ya29.some-oauth-token");
+  });
+
+  it("still works in development without an explicit key", () => {
+    delete process.env.TOKEN_ENCRYPTION_KEY;
+    process.env.APP_ENV = "development";
+    process.env.AUTH_SECRET = "a".repeat(40);
+    expect(decryptSecret(encryptSecret("dev-token"))).toBe("dev-token");
   });
 });

@@ -7,13 +7,28 @@ import {
   createHash,
 } from "node:crypto";
 
+function isProductionLike(): boolean {
+  const explicit = (process.env.APP_ENV ?? "").toLowerCase();
+  if (explicit) return explicit === "production" || explicit === "staging";
+  return process.env.NODE_ENV === "production";
+}
+
 function key(): Buffer {
   const raw = process.env.TOKEN_ENCRYPTION_KEY;
   if (!raw) {
-    // Deterministic dev fallback derived from AUTH_SECRET; production must set TOKEN_ENCRYPTION_KEY.
-    return createHash("sha256")
-      .update(process.env.AUTH_SECRET ?? "dev-insecure")
-      .digest();
+    // Stored provider tokens are only as strong as this key, so a guessable fallback must
+    // never reach a deployed environment.
+    if (isProductionLike())
+      throw new Error(
+        "TOKEN_ENCRYPTION_KEY is required in staging and production: refusing to encrypt provider tokens with a derived development key.",
+      );
+    const authSecret = process.env.AUTH_SECRET;
+    if (!authSecret)
+      throw new Error(
+        "Set TOKEN_ENCRYPTION_KEY (or at least AUTH_SECRET) before storing provider tokens.",
+      );
+    // Development-only fallback, derived from a secret that is itself validated at boot.
+    return createHash("sha256").update(authSecret).digest();
   }
   const buf = Buffer.from(raw, "base64");
   return buf.length === 32 ? buf : createHash("sha256").update(raw).digest();
