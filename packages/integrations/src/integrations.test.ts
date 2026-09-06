@@ -14,8 +14,7 @@ import {
 import { parseWebsiteHtml } from "./brand-sources";
 import { parseCloudApiInbound, MockWhatsAppProvider } from "./whatsapp";
 import { sniffMime, LocalStorageDriver } from "./storage";
-import os from "node:os";
-import path from "node:path";
+import { createManagedTempDir } from "@growthos/shared/temp-dirs";
 
 describe("crypto", () => {
   it("round-trips secrets and verifies HMAC signatures", () => {
@@ -179,7 +178,7 @@ describe("storage", () => {
       "image/png",
     );
     const driver = new LocalStorageDriver(
-      path.join(os.tmpdir(), `growthos-test-${Date.now()}`),
+      createManagedTempDir("test", `storage-${process.pid}`),
       "http://localhost:3000",
     );
     await expect(driver.put("../escape.txt", Buffer.from("x"), "text/plain")).rejects.toThrow();

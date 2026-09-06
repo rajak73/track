@@ -11,11 +11,11 @@ import { createFixture, type Fixture } from "./test-helpers";
 import { getRouter, resetRouter, setRouterForTests, getStorage } from "./context";
 import { generateOpportunities, decideOpportunity } from "./opportunities";
 import { generatePreview, generateFinal } from "./content/generation";
-import { getCreditBalance } from "./credits";
+import { getCreditBalance, consumeCredits, grantCredits } from "./credits";
 import { getBrandDashboard, getRevenueAttribution } from "./analytics-service";
 import { recordClick, createTrackingLinkInternal } from "./attribution";
 import { curateTrend } from "./trend-curation";
-import { scoreTrendsForBrand } from "./trends/service";
+import { classifyAndScoreTrend, scoreTrendsForBrand } from "./trends/service";
 
 let f: Fixture;
 
@@ -193,5 +193,142 @@ describe("§52 storage is unavailable", () => {
     } finally {
       (storage as unknown as { put: unknown }).put = original;
     }
+  });
+});
+
+describe("§52 trend classification is unavailable", () => {
+  it("keeps a curated trend usable and scores it from the evidence that exists", async () => {
+    const trend = await curateTrend(f.adminId, {
+      title: "Curator-supplied trend",
+      sourceUrl: `https://www.instagram.com/reel/Classify${Date.now()}/`,
+      sourcePlatform: "INSTAGRAM",
+      hook: "Curator wrote this hook",
+      language: "hinglish",
+      region: "West",
+      city: "Mumbai",
+      niche: "salon",
+      category: "beauty",
+      publishedAt: new Date(),
+      curationReason: "Operator curated this while the classifier was unavailable.",
+      metrics: { views: 250000, likes: 18000, comments: 400, shares: 900, saves: 2200 },
+      organizationId: f.orgId,
+    });
+
+    routerWithFailingLLM();
+    // Enrichment failing must not fail the trend: a human already supplied every field.
+    const scored = await classifyAndScoreTrend(trend.id, f.orgId);
+
+    expect(scored.title).toBe("Curator-supplied trend");
+    expect(scored.hook).toBe("Curator wrote this hook");
+    expect(scored.niche).toBe("salon");
+    expect(scored.category).toBe("beauty");
+    // Provenance must stay truthful — a failed model call cannot upgrade or downgrade it.
+    expect(scored.sourceClass).toBe("CURATED");
+    // Velocity and freshness need no model at all, so a score is still computable.
+    expect(scored.overallTrendScore).toBeGreaterThan(0);
+    expect(scored.velocityScore).toBeGreaterThan(0);
+  });
+});
+
+describe("§52 premium video charging and honesty", () => {
+  it("does not charge premium seconds or claim generation when it fell back", async () => {
+    delete process.env.FAL_KEY;
+    // Earlier cases in this file spend the fixture wallet; this one needs the full premium
+    // format budget so that what it observes is the fallback, not a credit ceiling.
+    await grantCredits({
+      organizationId: f.orgId,
+      credits: 200,
+      reason: "ADJUSTMENT",
+      description: "Premium fallback test budget",
+    });
+    const opp = await anOpportunity();
+    await decideOpportunity(f.ownerId, f.brandId, opp.id, { decision: "APPROVE" });
+    const { item } = await generatePreview(opp.id, { userId: f.ownerId });
+
+    // Ask for the premium format explicitly; with no video provider it must fall back.
+    await prisma.contentItem.update({
+      where: { id: item.id },
+      data: { format: "GENERATIVE_VIDEO" },
+    });
+
+    const before = await getCreditBalance(f.orgId);
+    await generateFinal(item.id, { userId: f.ownerId });
+    const after = await getCreditBalance(f.orgId);
+
+    const rendered = await prisma.contentItem.findUniqueOrThrow({ where: { id: item.id } });
+    const provenance = (rendered.provenance ?? {}) as { renderer?: string };
+    // The creative must describe the pipeline that actually ran.
+    expect(provenance.renderer).toBe("sharp+ffmpeg");
+
+    // Base credits for the format are legitimate; premium seconds that were never generated
+    // are not. GENERATIVE_VIDEO bills 60 base credits and 4 per premium second.
+    const spent = before - after;
+    expect(spent).toBeGreaterThan(0);
+    expect(spent, "a fallback render must not bill premium generation").toBeLessThanOrEqual(60);
+
+    // The failure/fallback is recorded rather than silently swallowed.
+    const gen = await prisma.generation.findFirst({
+      where: { contentItemId: item.id, kind: "RENDER" },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(gen?.provider).toBe("ffmpeg");
+  });
+});
+
+describe("§52 credit ledger consistency", () => {
+  it("charges a successful generation exactly once", async () => {
+    const opp = await anOpportunity();
+    await decideOpportunity(f.ownerId, f.brandId, opp.id, { decision: "APPROVE" });
+    const { item } = await generatePreview(opp.id, { userId: f.ownerId });
+
+    const entries = await prisma.creditLedgerEntry.findMany({
+      where: { organizationId: f.orgId, contentItemId: item.id },
+    });
+    const keys = entries.map((e) => e.referenceKey).filter(Boolean);
+    expect(new Set(keys).size, "each reference key may appear once").toBe(keys.length);
+  });
+
+  it("does not double-charge when the same unit of work is retried", async () => {
+    const before = await getCreditBalance(f.orgId);
+    const key = `itest:retry:${Date.now()}`;
+    await consumeCredits({
+      organizationId: f.orgId,
+      credits: 5,
+      description: "Retry-safety probe",
+      referenceKey: key,
+    });
+    const afterFirst = await getCreditBalance(f.orgId);
+    expect(before - afterFirst).toBe(5);
+
+    // The same work replayed (a job retry, a double-submit) must be a no-op.
+    await consumeCredits({
+      organizationId: f.orgId,
+      credits: 5,
+      description: "Retry-safety probe",
+      referenceKey: key,
+    });
+    expect(await getCreditBalance(f.orgId), "a replayed charge must not move the balance").toBe(
+      afterFirst,
+    );
+  });
+
+  it("balances a reversal against its original charge", async () => {
+    const before = await getCreditBalance(f.orgId);
+    await consumeCredits({
+      organizationId: f.orgId,
+      credits: 12,
+      description: "Charge to reverse",
+      referenceKey: `itest:reverse:${Date.now()}`,
+    });
+    await grantCredits({
+      organizationId: f.orgId,
+      credits: 12,
+      reason: "ADJUSTMENT",
+      description: "Reversal of a failed render",
+    });
+    expect(
+      await getCreditBalance(f.orgId),
+      "a reversal must return the wallet to where it was",
+    ).toBe(before);
   });
 });

@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { registerManagedTempDir } from "@growthos/shared/temp-dirs";
 
 let resolved: string | null | undefined;
 
@@ -66,6 +67,8 @@ export async function renderSlideshow(
   const bin = resolveFfmpeg();
   if (!bin) throw new Error("ffmpeg not available");
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "growthos-render-"));
+  // The finally below is the normal path; registering also covers an interrupt mid-render.
+  registerManagedTempDir(dir);
   try {
     const list: string[] = [];
     for (let i = 0; i < input.frames.length; i++) {

@@ -43,7 +43,7 @@ export default async function TrendsPage({
           description="Refresh sources or loosen the filters."
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 *:min-w-0 md:grid-cols-2 xl:grid-cols-3">
           {trends.map((t) => (
             <Link key={t.id} href={`/app/b/${brandId}/trends/${t.id}`} className="block">
               <TrendCard trend={t} />

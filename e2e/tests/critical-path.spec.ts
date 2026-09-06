@@ -72,6 +72,11 @@ test.describe.serial("critical path", () => {
   });
 
   test("studio: edit, localize, render final, schedule and publish via mock", async ({ page }) => {
+    // This one test drives two real media pipelines end to end: a localization pass and an
+    // ffmpeg render of a 1080x1920 reel, each of which is allowed 120-170s on its own. Those
+    // budgets cannot be honoured inside the 180s default, and a render that needs a retry costs
+    // twice over, so the test gets a budget that actually covers the work it asks for.
+    test.setTimeout(600_000);
     await demoLogin(page);
     await page.goto(`/app/b/${brandId}/studio`);
     await page.locator('a[href*="/studio/"]').first().click();

@@ -7,7 +7,9 @@ coverage
 .env
 .env.*.local
 .env.local
-storage/
+# Anchored: an unanchored "storage/" also matched packages/integrations/src/storage,
+# silently keeping the storage driver source out of version control.
+/storage/
 apps/web/public/uploads/
 playwright-report/
 test-results/

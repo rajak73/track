@@ -376,6 +376,9 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
   const finalAssets = [];
   let credits = required;
   let costUsd = 0;
+  // Whether the premium generator actually produced the footage, as opposed to falling back to
+  // the deterministic render. Provenance must describe what ran, not what was requested (§52).
+  let generativeVideoUsed = false;
   const backgrounds: (Buffer | null)[] = [];
   for (const a of item.brand.assets.filter((x) => x.kind === "IMAGE").slice(0, scenes.length))
     backgrounds.push(await getStorage().get(a.storageKey));
@@ -470,7 +473,10 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
       );
       costUsd += gen.costUsd;
       credits += gen.credits;
-      if (!gen.placeholder && gen.bytes) videoBytes = gen.bytes;
+      if (!gen.placeholder && gen.bytes) {
+        videoBytes = gen.bytes;
+        generativeVideoUsed = true;
+      }
     }
     if (!videoBytes) {
       if (!(await ffmpegAvailable()))
@@ -573,7 +579,7 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
         ...(item.provenance as object),
         stage: "final",
         renderedAt: new Date().toISOString(),
-        renderer: format === "GENERATIVE_VIDEO" ? "generative+ffmpeg" : "sharp+ffmpeg",
+        renderer: generativeVideoUsed ? "generative+ffmpeg" : "sharp+ffmpeg",
       },
     },
   });

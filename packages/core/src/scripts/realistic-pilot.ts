@@ -171,18 +171,26 @@ record(
   "REAL",
   `${video ? `${(video.sizeBytes / 1024).toFixed(0)} KB ${video.width}x${video.height}` : "none"} · ${totalSec}s · sharp + ffmpeg`,
 );
+// Bytes really are written, isolated per tenant and served back, so this is not a mock — but
+// local disk is not the durable object store production uses, and the label must not blur that.
 record(
   "Media storage",
-  stateOf("storage") === "LIVE" ? "REAL" : "REAL",
-  `${core.getStorage().name} driver, tenant-isolated key`,
+  "REAL",
+  stateOf("storage") === "LIVE"
+    ? `${core.getStorage().name} object storage, tenant-isolated key`
+    : `${core.getStorage().name} driver, tenant-isolated key — durable object storage not configured`,
 );
 
 // ---- Publish -----------------------------------------------------------------------------
 const pkg = await core.buildExportPackage(user.id, brand.id, item.id);
+// The pilot's publishing contract is the export package the owner posts by hand, and that is
+// genuinely produced. The Instagram API path is a separate, externally blocked stage.
 record(
   "Publishing",
-  stateOf("publishing_instagram") === "LIVE" ? "REAL" : "REAL",
-  "export-first: real package, real caption, real tracking link — no API needed",
+  "REAL",
+  stateOf("publishing_instagram") === "LIVE"
+    ? "direct API publishing is live"
+    : "export-first: real package, real caption, real tracking link — owner posts by hand",
 );
 await core.markManuallyPublished(user.id, brand.id, item.id, {
   platform: "INSTAGRAM",
