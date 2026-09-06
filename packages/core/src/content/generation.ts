@@ -1,4 +1,4 @@
-import { prisma, type Prisma } from "@growthos/db";
+import { prisma, type OpportunityStatus, type Prisma } from "@growthos/db";
 import { scriptOutput, hooksOutput, captionOutput, type Scene } from "@growthos/ai";
 import {
   composeFrame,
@@ -96,6 +96,31 @@ function frameSpecs(scenes: Scene[], cta: string, format: string) {
 }
 
 /**
+ * Runs a generation step and restores the opportunity's previous status if it throws.
+ *
+ * Generation is the only place that moves an opportunity into GENERATING, so it is also the
+ * only place that can put it back. Leaving it stuck there would make a provider outage look
+ * like lost work.
+ */
+async function withOpportunityRollback<T>(
+  opportunityId: string,
+  previousStatus: OpportunityStatus,
+  run: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    await prisma.contentOpportunity
+      .update({
+        where: { id: opportunityId },
+        data: { status: previousStatus === "GENERATING" ? "APPROVED" : previousStatus },
+      })
+      .catch(() => undefined);
+    throw err;
+  }
+}
+
+/**
  * Stage 1 — cheap preview. Creates the ContentItem (if needed) and version 1 with script,
  * caption, storyboard and low-res preview frames. Charges only LLM credits (near-zero on mock).
  */
@@ -140,41 +165,45 @@ export async function generatePreview(opportunityId: string, opts: { userId?: st
     brandId: opp.brandId,
     contentItemId: item.id,
   };
-  const script = await getRouter().runLLM({
-    task: "script_generate",
-    input: {
-      brain: style.brainInput,
-      opportunity: {
-        title: opp.title,
-        hook: opp.hook,
-        concept: opp.concept,
-        format,
-        cta: opp.cta,
-        language: opp.language,
-        audience: opp.targetAudience,
+  // A failed generation must leave the opportunity retryable. Without this the row stays in
+  // GENERATING forever and the user has no way back to it (§52).
+  const script = await withOpportunityRollback(opportunityId, opp.status, () =>
+    getRouter().runLLM({
+      task: "script_generate",
+      input: {
+        brain: style.brainInput,
+        opportunity: {
+          title: opp.title,
+          hook: opp.hook,
+          concept: opp.concept,
+          format,
+          cta: opp.cta,
+          language: opp.language,
+          audience: opp.targetAudience,
+        },
+        sceneCount,
       },
-      sceneCount,
-    },
-    system: `You write short-form social scripts for Indian brands. Language: ${opp.language}. Respect banned words and brand voice. Return JSON: hook, caption (with line breaks + 1 CTA), script (array of ${sceneCount} scenes: index, durationSec (2-6), onScreenText (≤ 12 words), voiceover (spoken line), visual (shot description)), cta, hashtags (6-10, no spaces).`,
-    prompt: JSON.stringify({
-      brand: style.brainInput,
-      opportunity: {
-        title: opp.title,
-        hook: opp.hook,
-        concept: opp.concept,
-        cta: opp.cta,
-        audience: opp.targetAudience,
-        format,
-        objective: opp.objective,
-      },
-      trend: opp.trend
-        ? { title: opp.trend.title, hook: opp.trend.hook, audio: opp.trend.audio }
-        : null,
+      system: `You write short-form social scripts for Indian brands. Language: ${opp.language}. Respect banned words and brand voice. Return JSON: hook, caption (with line breaks + 1 CTA), script (array of ${sceneCount} scenes: index, durationSec (2-6), onScreenText (≤ 12 words), voiceover (spoken line), visual (shot description)), cta, hashtags (6-10, no spaces).`,
+      prompt: JSON.stringify({
+        brand: style.brainInput,
+        opportunity: {
+          title: opp.title,
+          hook: opp.hook,
+          concept: opp.concept,
+          cta: opp.cta,
+          audience: opp.targetAudience,
+          format,
+          objective: opp.objective,
+        },
+        trend: opp.trend
+          ? { title: opp.trend.title, hook: opp.trend.hook, audio: opp.trend.audio }
+          : null,
+      }),
+      schema: scriptOutput,
+      ctx,
+      minCredits: 1,
     }),
-    schema: scriptOutput,
-    ctx,
-    minCredits: 1,
-  });
+  );
   // Recompute the hybrid composition so the preview shows exactly what the final render
   // will cost in premium seconds (BR-009 + BR-011).
   const breakdown = (opp.scoreBreakdown ?? {}) as { reelPlan?: { premiumSeconds?: number } | null };
