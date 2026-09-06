@@ -20,6 +20,7 @@ import {
 } from "@growthos/shared";
 import { getRouter, getStorage, tenantMediaKey } from "../context";
 import { assertCredits, assertPremiumSeconds, consumeCredits } from "../credits";
+import { assertWithinSpendLimits, estimatePremiumCostUsd } from "../spend-guard";
 import { persistContentCogs } from "../content-cost";
 import { toInput } from "../brand-brain";
 import { authorizeBrand } from "../tenancy";
@@ -327,6 +328,13 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
   if (premiumSeconds > 0) await assertPremiumSeconds(style.organizationId, premiumSeconds);
   const required = meta.baseCredits + Math.ceil(premiumSeconds * 4);
   await assertCredits(style.organizationId, required);
+  // Credits protect the customer's wallet; this protects ours. A retry storm or a mispriced
+  // model must not be able to spend real provider money at machine speed (§17).
+  await assertWithinSpendLimits({
+    organizationId: style.organizationId,
+    brandId: item.brandId,
+    estimatedUsd: estimatePremiumCostUsd(premiumSeconds),
+  });
   const scenes = (version.script as unknown as Scene[]) ?? [];
   if (!scenes.length) throw new ValidationError("Version has no script");
   const template = templateFor(format, version.templateKey);
