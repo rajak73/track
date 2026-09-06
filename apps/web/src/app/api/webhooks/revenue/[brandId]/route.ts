@@ -7,7 +7,7 @@ import { clientIp, ok, rateLimit, withPublic } from "@/lib/api";
 
 /** Generic commerce webhook (Shopify/WooCommerce/custom map onto this shape). Idempotent on externalId. */
 export const POST = withPublic<{ brandId: string }>(async ({ req, params }) => {
-  if (!rateLimit(`rev-webhook:${clientIp(req)}`, 120))
+  if (!(await rateLimit(`rev-webhook:${clientIp(req)}`, 120)))
     return Response.json(
       { ok: false, error: { code: "RATE_LIMITED", message: "Too many requests" } },
       { status: 429 },

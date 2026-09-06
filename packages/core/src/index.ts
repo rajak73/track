@@ -18,6 +18,7 @@ export * from "./provider-health";
 export * from "./real-customer-mode";
 export * from "./media-lifecycle";
 export * from "./spend-guard";
+export * from "./alerts";
 // Environment and configuration live in @growthos/shared so edge-safe callers (the Next
 // instrumentation hook) can validate config without pulling in Prisma or sharp.
 export {
