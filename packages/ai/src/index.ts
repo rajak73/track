@@ -3,6 +3,7 @@ export * from "./pricing";
 export * from "./router";
 export * from "./registry";
 export * from "./util";
+export * from "./errors";
 export * from "./tasks/contracts";
 export { MockLLMProvider, generateMock } from "./providers/mock-llm";
 export {

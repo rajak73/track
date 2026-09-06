@@ -1,4 +1,5 @@
 import type { VideoProvider, VideoRequest, VideoResponse } from "../types";
+import { PROVIDER_PRICING } from "../pricing";
 
 /**
  * fal.ai video provider (BRD §4). Configurable model so we are not locked to one forever.
@@ -18,13 +19,16 @@ export interface FalVideoConfig {
   costPerSecondUsd: number;
 }
 
-/** Published per-second estimates. Override with VIDEO_COST_PER_SECOND_USD when a rate is negotiated. */
-export const FAL_MODEL_COSTS: Record<string, number> = {
-  "fal-ai/minimax/video-01": 0.1,
-  "fal-ai/kling-video/v1/standard/text-to-video": 0.07,
-  "fal-ai/ltx-video": 0.02,
-  "fal-ai/luma-dream-machine": 0.12,
-};
+/**
+ * Per-second rates come from the central pricing catalogue (§16), so a model or provider
+ * change is one data edit. Override with VIDEO_COST_PER_SECOND_USD once a rate is negotiated.
+ */
+export const FAL_MODEL_COSTS: Record<string, number> = Object.fromEntries(
+  PROVIDER_PRICING.filter((p) => p.unit === "per_video_second" && p.provider === "fal").map((p) => [
+    p.model,
+    p.usd,
+  ]),
+);
 
 export const DEFAULT_FAL_MODEL = "fal-ai/minimax/video-01";
 

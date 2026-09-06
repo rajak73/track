@@ -36,9 +36,23 @@ export function extractJson(text: string): unknown {
   }
 }
 
+/**
+ * Retries only what can succeed on a second attempt.
+ *
+ * `isRetryable` decides; by default everything is retried, which is right for callers that
+ * have already classified their errors. The LLM path passes the provider classifier so an
+ * expired key or a content refusal fails immediately instead of three times.
+ */
 export async function withRetry<T>(
   fn: (attempt: number) => Promise<T>,
-  opts: { attempts?: number; baseDelayMs?: number } = {},
+  opts: {
+    attempts?: number;
+    baseDelayMs?: number;
+    isRetryable?: (err: unknown) => boolean;
+    /** Provider-supplied wait, e.g. a Retry-After header on a 429. */
+    retryDelayMs?: (err: unknown, attempt: number) => number | undefined;
+    onRetry?: (err: unknown, attempt: number, delayMs: number) => void;
+  } = {},
 ): Promise<{ value: T; retries: number }> {
   const attempts = opts.attempts ?? 3;
   const base = opts.baseDelayMs ?? 250;
@@ -48,7 +62,12 @@ export async function withRetry<T>(
       return { value: await fn(i), retries: i };
     } catch (err) {
       lastErr = err;
-      if (i < attempts - 1) await new Promise((r) => setTimeout(r, base * 2 ** i));
+      if (opts.isRetryable && !opts.isRetryable(err)) throw err;
+      if (i < attempts - 1) {
+        const delay = opts.retryDelayMs?.(err, i) ?? base * 2 ** i;
+        opts.onRetry?.(err, i, delay);
+        await new Promise((r) => setTimeout(r, delay));
+      }
     }
   }
   throw lastErr;

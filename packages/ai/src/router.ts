@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import { creditsForCost } from "./pricing";
 import { extractJson, truncate, withRetry } from "./util";
+import { classifyProviderError, withTimeout, PROVIDER_TIMEOUTS_MS, ProviderError } from "./errors";
 import { tierForTask } from "./tasks/contracts";
 
 export interface AIServices {
@@ -79,22 +80,35 @@ export class ModelRouter {
     try {
       const { value, retries } = await withRetry(
         async (attempt) => {
-          const res = await provider.complete(
-            attempt === 0
-              ? req
-              : {
-                  ...req,
-                  prompt: `${req.prompt}\n\nYour previous answer was not valid JSON matching the schema. Return ONLY the JSON object.`,
-                },
-          );
-          const parsed = opts.schema.safeParse(extractJson(res.text));
-          if (!parsed.success)
-            throw new Error(
-              `Schema validation failed for ${opts.task}: ${parsed.error.issues.map((i) => i.path.join(".") + " " + i.message).join("; ")}`,
+          try {
+            const res = await withTimeout(
+              provider.complete(
+                attempt === 0
+                  ? req
+                  : {
+                      ...req,
+                      prompt: `${req.prompt}\n\nYour previous answer was not valid JSON matching the schema. Return ONLY the JSON object.`,
+                    },
+              ),
+              PROVIDER_TIMEOUTS_MS.llm,
+              `${provider.name} ${opts.task}`,
             );
-          return { res, data: parsed.data };
+            const parsed = opts.schema.safeParse(extractJson(res.text));
+            if (!parsed.success)
+              throw new Error(
+                `Schema validation failed for ${opts.task}: ${parsed.error.issues.map((i) => i.path.join(".") + " " + i.message).join("; ")}`,
+              );
+            return { res, data: parsed.data };
+          } catch (err) {
+            // Classify once, here, so the retry policy and the recorded failure agree.
+            throw classifyProviderError(err, provider.name);
+          }
         },
-        { attempts: 3 },
+        {
+          attempts: 3,
+          isRetryable: (err) => err instanceof ProviderError && err.retryable,
+          retryDelayMs: (err) => (err instanceof ProviderError ? err.retryAfterMs : undefined),
+        },
       );
       const credits = creditsForCost(value.res.costUsd, opts.minCredits ?? 0);
       const generationId = await this.recorder.record(opts.ctx, {
@@ -133,7 +147,12 @@ export class ModelRouter {
         credits: 0,
         status: "FAILED",
         retryCount: 2,
-        error: err instanceof Error ? err.message : String(err),
+        error:
+          err instanceof ProviderError
+            ? `${err.kind}: ${err.message}`
+            : err instanceof Error
+              ? err.message
+              : String(err),
         promptSummary: truncate(opts.prompt),
       });
       throw err;
