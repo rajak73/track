@@ -1,0 +1,16 @@
+node_modules
+.next
+.turbo
+dist
+coverage
+*.log
+.env
+.env.*.local
+.env.local
+storage/
+apps/web/public/uploads/
+playwright-report/
+test-results/
+e2e/.auth/
+.DS_Store
+*.tsbuildinfo

@@ -1,0 +1,109 @@
+# Reality matrix
+
+What is real, what is simulated, and what is blocked — for every external-facing capability.
+The product enforces this distinction in data (`DataSourceClass` on every externally-sourced
+row) and in the UI (provenance badges, simulated-data banners).
+
+| Class | Meaning |
+|---|---|
+| `REAL` | Live data from an authorized API or a verified event. |
+| `SANDBOX` | Real integration running against a provider's test mode. |
+| `CURATED` | Human-verified entry with a checkable source, curator and reason. |
+| `USER_SUPPLIED` | Entered by the business, stored with who entered it and when. |
+| `MOCK` | Deterministic stand-in with the same interface and state machine. |
+| `SYNTHETIC` | Generated to look plausible; never presented as observed fact. |
+| `STUB` | Adapter exists and reports itself unavailable. |
+| `BLOCKED_EXTERNAL` | Needs a credential or approval only a human can obtain. |
+
+---
+
+## Data sources
+
+| Capability | Class today | With credentials | Where enforced |
+|---|---|---|---|
+| Indian trend feed | `CURATED` — 24 seeded trends with source URL, region, language, `verificationStatus`, `confidence` | `REAL` via YouTube Data API (`YOUTUBE_API_KEY`) | `Trend.sourceClass`; trend cards show a provenance badge and detection time |
+| Manual trend curation | `CURATED` | unchanged | `curateTrend()` requires source URL + curator + written reason |
+| User-submitted trend URLs | `USER_SUPPLIED` | `REAL` metadata via oEmbed where reachable | `UserSubmittedURLProvider` |
+| Competitor posts | `SYNTHETIC` — deterministic per handle | `REAL` via Graph business discovery | Competitor pages carry a simulated-data banner |
+| Meta hashtag/trend search | `STUB` | `BLOCKED_EXTERNAL` (App Review) | `MetaTrendProvider.isAvailable() === false` |
+| Licensed trend data | `STUB` | needs a commercial agreement | `LicensedTrendProvider.isAvailable() === false` |
+
+## Generation
+
+| Capability | Class today | With credentials | Where enforced |
+|---|---|---|---|
+| Copy, hooks, scripts, localization | `MOCK` — deterministic, brand-aware | `REAL` via Anthropic/OpenAI | `Generation.provider`; Admin shows cost by provider |
+| Premium video (hook segment) | `MOCK` — deterministic render, explicitly labelled "not real generated footage" | `REAL` via fal.ai (`FAL_KEY`) | Estimate panel states provider and whether it is live |
+| Images | `MOCK` — branded gradient composition | `REAL` via fal.ai | same |
+| Voiceover / TTS | `MOCK` — valid silent WAV of correct duration | `REAL` via Sarvam | same |
+| Deterministic rendering (sharp + FFmpeg) | `REAL` — genuinely produces 1080×1920 MP4s | unchanged | This is real in every environment |
+
+## Publishing
+
+| Capability | Class today | With credentials | Where enforced |
+|---|---|---|---|
+| Export-first (download + manual upload) | `REAL` / `USER_SUPPLIED` confirmation | unchanged | `Publication.publishMode = "EXPORT"`; owner confirms with platform + post URL |
+| Instagram API publishing | `MOCK` publisher with full state machine | `BLOCKED_EXTERNAL` — Meta App Review | `providerKind`; mock accounts are labelled |
+| YouTube Shorts publishing | `MOCK` | `REAL` with OAuth (`YOUTUBE_CLIENT_*`) | same |
+| Post metrics | `MOCK` growth curves for mock publications | `REAL` from platform insights | `PostMetricSnapshot` inherits the publication's provider |
+
+## Attribution and revenue
+
+| Capability | Class today | Where enforced |
+|---|---|---|
+| Tracking link redirect | **`REAL`** — a real browser gets a real 302 to a real `wa.me` URL | Verified in Playwright against the running server |
+| Click event persistence | **`REAL`** — committed before the redirect, with a quotable `GOS-XXXX` reference | Transaction in `resolveWhatsappClick` |
+| Lead capture | `USER_SUPPLIED` (staff) or `REAL` (signed webhook) | `Lead.source`; webhook requires HMAC |
+| Booking / conversion | `USER_SUPPLIED` with `recordedById` and timestamp | `Conversion.sourceClass` |
+| Revenue | `USER_SUPPLIED` for manual entry; `REAL` for verified webhooks | `RevenueEvent.sourceClass` + `verificationStatus`; UI never calls manual entry verified |
+| Razorpay payments | `MOCK` checkout | `SANDBOX` with test keys, `REAL` with live keys | `PaymentOrder.provider` |
+| First/last touch attribution | **`REAL`** — computed from stored touches | Model named in every revenue statement |
+
+## Learning
+
+| Capability | Class today | Where enforced |
+|---|---|---|
+| Performance dataset | **`REAL`** — full lineage per publication | `ContentPerformanceRecord` |
+| Ranking from brand history | **`REAL`** once ≥3 samples exist | Proven in `learning-loop.itest.ts` |
+| Cohort priors when data is thin | `SYNTHETIC` — static industry constants, **not** derived from other customers | Explanation always discloses "cohort benchmarks" |
+| Cross-customer benchmarks | **Not built.** OD-08 defaults to no cross-customer data use | No code path aggregates across organizations |
+
+## Operations and compliance
+
+| Capability | Class today | Notes |
+|---|---|---|
+| Pilot KPIs | **`REAL`** — computed from stored rows; unmeasurable windows return `null`, never 0 | |
+| Operator cockpit | **`REAL`** | |
+| Pilot export | **`REAL`**, non-PII by construction | |
+| Real customer data gate | **`REAL`** operational control | Explicitly not legal approval |
+| Environment guards | **`REAL`** | Blocks seeding/resetting production |
+| Legal compliance | **`BLOCKED_EXTERNAL`** | Six drafts exist under `legal/DRAFT_*.md`, each marked "DRAFT — REQUIRES LEGAL REVIEW". The gate refuses to open until every one is marked approved by named counsel; an operator's own acknowledgement is not accepted |
+| Provider health | **`REAL`** | `getProviderHealth()` reports one of `NOT_CONFIGURED / MOCK / SANDBOX / LIVE / DEGRADED / ERROR / BLOCKED_EXTERNAL` per capability, surfaced in `/admin`. Nothing is reported live without a configured credential |
+
+
+---
+
+## Verticals
+
+Vertical status is honest about evidence, not ambition. It is shown to customers in onboarding.
+
+| Vertical | Status | What that is based on |
+|---|---|---|
+| Salon & beauty | **Pilot ready** | The full operating loop, cockpit, KPIs and runbook; the only vertical prepared for real businesses |
+| Restaurant & cafe | **Beta** | A proof script and integration tests run the whole loop end to end with mock AI providers. **No restaurant has used it** |
+| D2C & ecommerce | **Architecture ready** | Pack, fixtures, generic store-destination attribution and tests pass. Not run for a real business |
+| SaaS & startups | **Architecture ready** | Same as D2C |
+| Fitness, local services, other | **Coming soon** | Pack declared; unproven |
+
+Cross-vertical claims that are **not** made: that restaurant or D2C is production-ready; that
+learning transfers between verticals (cohort priors are authored constants, not customer data);
+that any vertical other than salon has an operator runbook.
+
+---
+
+## The one-line summary
+
+**Everything between a tracked click and attributed rupee revenue is real.** What is mocked is
+the *generation* of media and the *platform publishing* API — and the pilot is designed so
+neither blocks it: deterministic rendering produces genuine MP4s, and export-first publishing
+carries identical attribution.

@@ -1,0 +1,169 @@
+import { test, expect } from "@playwright/test";
+import { demoLogin, waitForHeading } from "./helpers";
+
+/**
+ * Critical path on a fresh brand: onboarding → Brand Brain → trends → approve opportunity →
+ * preview → final render → schedule → publish (mock) → lead → conversion → revenue → dashboard.
+ */
+test.describe.serial("critical path", () => {
+  let brandId: string;
+  let trackingCode: string | undefined;
+  const suffix = Date.now().toString(36);
+
+  test("demo login lands on a brand dashboard", async ({ page }) => {
+    const id = await demoLogin(page);
+    await waitForHeading(page, /Aura Botanicals|Glow|Spice|BoltCharge/);
+    await expect(page.getByText("Content approval rate")).toBeVisible();
+    expect(id).toBeTruthy();
+  });
+
+  test("create a new brand and build its Brand Brain", async ({ page }) => {
+    await demoLogin(page);
+    await page.goto("/app/brands/new");
+    await page.getByTestId("brand-name").fill(`E2E Salon ${suffix}`);
+    await page.locator("#industry").selectOption("SALON");
+    await page.locator("#city").selectOption("Hyderabad");
+    await page
+      .getByTestId("brand-description")
+      .fill(
+        "Unisex salon in Jubilee Hills. Keratin, bridal makeup, men's grooming. Bookings on WhatsApp.",
+      );
+    await page.getByTestId("onboarding-create-brand").click();
+    await page.waitForURL(/\/app\/b\/[^/]+\/opportunities/, { timeout: 170_000 });
+    brandId = page.url().match(/\/app\/b\/([^/?]+)/)![1]!;
+    await waitForHeading(page, "Blitz mode");
+    await page.goto(`/app/b/${brandId}/brain`);
+    await waitForHeading(page, "Brand Brain");
+    await expect(page.getByText("Completeness", { exact: true })).toBeVisible();
+  });
+
+  test("trend feed shows scored trends with brand fit", async ({ page }) => {
+    await demoLogin(page);
+    await page.goto(`/app/b/${brandId}/trends`);
+    await waitForHeading(page, "Trend discovery");
+    const cards = page.locator('a[href*="/trends/"]');
+    await expect(cards.first()).toBeVisible();
+    expect(await cards.count()).toBeGreaterThan(5);
+    await expect(page.getByText(/Brand fit \d+/).first()).toBeVisible();
+    const href = await cards.first().getAttribute("href");
+    await page.goto(href!);
+    await expect(page.getByText("Score breakdown")).toBeVisible({ timeout: 60_000 });
+  });
+
+  test("swipe: reject with reason, then approve → preview generated", async ({ page }) => {
+    await demoLogin(page);
+    await page.goto(`/app/b/${brandId}/opportunities`);
+    await waitForHeading(page, "Blitz mode");
+    const card = page.getByTestId("blitz-card");
+    if (!(await card.isVisible().catch(() => false))) {
+      await page.getByTestId("generate-opportunities").click();
+      await expect(card).toBeVisible({ timeout: 120_000 });
+    }
+    await page.getByTestId("blitz-reject").click();
+    await page.getByTestId("reason-TOO_GENERIC").click();
+    await page.getByTestId("confirm-reject").click();
+    await expect(page.getByText("Rejected").first()).toBeVisible();
+    await expect(card).toBeVisible();
+    await page.getByTestId("blitz-approve").click();
+    await expect(page.getByText("Preview ready")).toBeVisible({ timeout: 120_000 });
+    await page.goto(`/app/b/${brandId}/studio`);
+    await waitForHeading(page, "Content Studio");
+    await expect(page.locator('a[href*="/studio/"]').first()).toBeVisible();
+  });
+
+  test("studio: edit, localize, render final, schedule and publish via mock", async ({ page }) => {
+    await demoLogin(page);
+    await page.goto(`/app/b/${brandId}/studio`);
+    await page.locator('a[href*="/studio/"]').first().click();
+    await page.waitForURL(/\/studio\/[^/]+$/);
+    await page.getByTestId("hook-input").fill(`E2E hook ${suffix}`);
+    await page.getByTestId("save-version").click();
+    await expect(page.getByText("Saved as a new version")).toBeVisible();
+    await page.getByRole("button", { name: "Localize" }).click();
+    await page.getByTestId("localize-confirm").click();
+    await expect(page.getByText(/Localized to/)).toBeVisible({ timeout: 120_000 });
+    await page.getByRole("tab", { name: /Versions/ }).click();
+    await expect(page.getByText("v3", { exact: true })).toBeVisible();
+    await page.getByTestId("render-final").click();
+    await expect(page.getByText("Final creative rendered")).toBeVisible({ timeout: 170_000 });
+    await expect(page.getByText(/Final render ready/)).toBeVisible();
+    // tracking link for attribution
+    await page.getByRole("tab", { name: "Publishing" }).click();
+    await page.getByRole("button", { name: "Add tracking link" }).click();
+    await page.getByPlaceholder("919876543210").fill("919876543210");
+    await page.getByRole("button", { name: "Create link" }).click();
+    await expect(page.getByText("Tracking link created")).toBeVisible();
+    const codeText = await page.locator("code").first().textContent();
+    trackingCode = codeText?.split("/r/")[1]?.trim();
+    expect(trackingCode).toBeTruthy();
+    // connect account then publish now
+    await page.goto(`/app/b/${brandId}/integrations`);
+    await page.getByTestId("connect-account").click();
+    await page.getByPlaceholder("@yourbrand").fill(`e2e${suffix}`);
+    await page.getByRole("button", { name: /Connect \(mock\)|Continue with OAuth/ }).click();
+    await expect(page.getByText("Account connected")).toBeVisible();
+    await page.goto(`/app/b/${brandId}/studio`);
+    await page.locator('a[href*="/studio/"]').first().click();
+    await page.getByTestId("schedule-open").click();
+    await page.getByTestId("publish-now-confirm").click();
+    await expect(page.getByText("Published", { exact: true }).first()).toBeVisible({
+      timeout: 120_000,
+    });
+    await page.reload();
+    await expect(page.getByText(/Published \d/)).toBeVisible();
+    await page.getByRole("tab", { name: "Publishing" }).click();
+    await expect(page.getByText("View post")).toBeVisible();
+  });
+
+  test("tracking redirect records a click", async ({ request }) => {
+    const res = await request.get(`/r/${trackingCode}`, { maxRedirects: 0 });
+    expect(res.status()).toBe(302);
+    expect(res.headers()["location"]).toContain("wa.me");
+  });
+
+  test("lead → conversion → revenue attribute to the post and update analytics", async ({
+    page,
+  }) => {
+    await demoLogin(page);
+    await page.goto(`/app/b/${brandId}/leads`);
+    await page.getByTestId("add-lead").click();
+    await page.getByTestId("lead-name").fill("Priya E2E");
+    await page.getByTestId("lead-tracking-code").fill(trackingCode!);
+    await page.getByTestId("lead-submit").click();
+    await expect(page.getByText("Lead added")).toBeVisible();
+    await expect(page.getByText("Priya E2E")).toBeVisible();
+    await expect(
+      page
+        .getByRole("row", { name: /Priya E2E/ })
+        .locator('a[href*="/studio/"]')
+        .first(),
+    ).toBeVisible();
+    await page.goto(`/app/b/${brandId}/revenue`);
+    await page.getByTestId("add-revenue").click();
+    await page.getByTestId("revenue-amount").fill("2499");
+    await page.getByTestId("revenue-submit").click();
+    await expect(page.getByText("Revenue recorded and attributed")).toBeVisible();
+    await expect(page.getByText("₹2,499").first()).toBeVisible();
+    await page.goto(`/app/b/${brandId}/analytics`);
+    await waitForHeading(page, "Analytics");
+    await expect(page.getByText("Leads per post")).toBeVisible();
+    await expect(page.locator("text=₹2,499").first()).toBeVisible();
+    await page.goto(`/app/b/${brandId}`);
+    await expect(page.getByText("Revenue / published post")).toBeVisible();
+  });
+
+  test("billing: mock checkout grants credits; team & admin pages load", async ({ page }) => {
+    await demoLogin(page);
+    await page.goto("/app/billing");
+    await waitForHeading(page, "Billing & credits");
+    await page.getByTestId("pack-PACK_100").click();
+    await page.waitForURL(/mock-checkout/);
+    await page.getByTestId("mock-pay").click();
+    await expect(page.getByText("Payment simulated")).toBeVisible();
+    await page.goto("/app/team");
+    await waitForHeading(page, "Team & roles");
+    await page.goto("/admin");
+    await waitForHeading(page, "Admin");
+    await expect(page.getByText("Feature flags")).toBeVisible();
+  });
+});
