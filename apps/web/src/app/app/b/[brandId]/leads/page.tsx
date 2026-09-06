@@ -16,7 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDateTime, formatInr, labelize } from "@/lib/format";
-import { LeadActions, LeadStatusSelect, LeadFilters } from "./actions";
+import { LeadActions, LeadStatusSelect, LeadFilters, LeadErasure } from "./actions";
 import { ConversionFlow } from "./conversion-flow";
 import { verticalLabels } from "@/lib/vertical";
 import { Badge } from "@/components/ui/badge";
@@ -107,6 +107,7 @@ export default async function LeadsPage({
                   <TableHead>Touches</TableHead>
                   <TableHead className="text-right">Revenue</TableHead>
                   <TableHead>Created</TableHead>
+                  <TableHead className="w-10" aria-label="Actions" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -160,6 +161,11 @@ export default async function LeadsPage({
                     </TableCell>
                     <TableCell className="text-muted-foreground text-xs">
                       {formatDateTime(l.createdAt, ctx.brand.timezone)}
+                    </TableCell>
+                    <TableCell>
+                      {canManage ? (
+                        <LeadErasure brandId={brandId} leadId={l.id} name={l.name} />
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}
