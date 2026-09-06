@@ -14,6 +14,7 @@ import {
 } from "@growthos/integrations";
 import { trendClassifyOutput } from "@growthos/ai";
 import {
+  createLogger,
   DEFAULT_TREND_WEIGHTS,
   evidenceConfidence,
   NotFoundError,
@@ -22,6 +23,8 @@ import {
 import { getRouter } from "../context";
 import { computeBrandFit, computeVelocities, scoreTrend } from "./scoring";
 import { authorizeBrand } from "../tenancy";
+
+const logger = createLogger("trends");
 
 /** Upserts raw trends and their snapshots; returns counts. */
 export async function upsertRawTrends(
@@ -131,37 +134,50 @@ export async function classifyAndScoreTrend(
     trend.scoreBreakdown === null ||
     Object.keys(trend.scoreBreakdown as object).length === 0;
   if (needsClassification) {
-    const res = await getRouter().runLLM({
-      task: "trend_classify",
-      input: {
-        title: trend.title,
-        description: trend.description,
-        hashtags: trend.hashtags,
-        transcript: trend.transcript,
-      },
-      system:
-        "You classify Indian social media trends. Return JSON with category, subCategory, industries (from: beauty, salon, fashion, restaurant, fitness, d2c, saas, agency, education, realestate, healthcare), language (en|hi|hinglish|ta|te|bn|mr|gu|kn|ml|pa), hookType, commercialIntent (0-1), brandSafety (0-1), adaptability (0-1).",
-      prompt: JSON.stringify({
-        title: trend.title,
-        description: trend.description,
-        hashtags: trend.hashtags,
-        transcript: trend.transcript.slice(0, 2000),
-      }),
-      schema: trendClassifyOutput,
-      ctx: { organizationId: organizationId ?? trend.organizationId ?? "system" },
-    });
-    // A curator's explicit industries always win over model classification.
-    if (industries.length === 0) industries = res.data.industries;
-    if (category === "general") category = res.data.category;
-    commercial = res.data.commercialIntent * 100;
-    safety = res.data.brandSafety * 100;
-    adaptability = res.data.adaptability * 100;
-    if (trend.language === "en" && res.data.language !== "en") language = res.data.language;
-    if (!trend.subCategory)
-      await prisma.trend.update({
-        where: { id: trendId },
-        data: { subCategory: res.data.hookType.toLowerCase() },
+    // Classification enriches a trend; it must never be the reason a curated trend fails.
+    // Curation is the pilot's primary trend source and a human supplied every field already,
+    // so a provider outage degrades the scoring inputs rather than losing the trend (§52).
+    try {
+      const res = await getRouter().runLLM({
+        task: "trend_classify",
+        input: {
+          title: trend.title,
+          description: trend.description,
+          hashtags: trend.hashtags,
+          transcript: trend.transcript,
+        },
+        system:
+          "You classify Indian social media trends. Return JSON with category, subCategory, industries (from: beauty, salon, fashion, restaurant, fitness, d2c, saas, agency, education, realestate, healthcare), language (en|hi|hinglish|ta|te|bn|mr|gu|kn|ml|pa), hookType, commercialIntent (0-1), brandSafety (0-1), adaptability (0-1).",
+        prompt: JSON.stringify({
+          title: trend.title,
+          description: trend.description,
+          hashtags: trend.hashtags,
+          transcript: trend.transcript.slice(0, 2000),
+        }),
+        schema: trendClassifyOutput,
+        ctx: { organizationId: organizationId ?? trend.organizationId ?? "system" },
       });
+      // A curator's explicit industries always win over model classification.
+      if (industries.length === 0) industries = res.data.industries;
+      if (category === "general") category = res.data.category;
+      commercial = res.data.commercialIntent * 100;
+      safety = res.data.brandSafety * 100;
+      adaptability = res.data.adaptability * 100;
+      if (trend.language === "en" && res.data.language !== "en") language = res.data.language;
+      if (!trend.subCategory)
+        await prisma.trend.update({
+          where: { id: trendId },
+          data: { subCategory: res.data.hookType.toLowerCase() },
+        });
+    } catch (err) {
+      // Fall back to what the curator actually told us. Scores stay computable from the
+      // metrics and freshness, which need no model at all.
+      if (industries.length === 0 && trend.niche) industries = [trend.niche];
+      logger.warn("trend classification unavailable, using curator-supplied values", {
+        trendId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
   const velocities = computeVelocities(trend.snapshots, trend.publishedAt, now);
   const niche = Math.min(100, 40 + industries.length * 12);

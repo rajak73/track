@@ -35,7 +35,8 @@
     "start:worker": "pnpm --filter @growthos/worker start",
     "check:migrations": "./scripts/migration-check.sh",
     "check:backup": "./scripts/backup-restore-check.sh",
-    "cost:model": "tsx packages/core/src/scripts/cost-model.ts"
+    "cost:model": "tsx packages/core/src/scripts/cost-model.ts",
+    "e2e:realistic": "tsx packages/core/src/scripts/realistic-pilot.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

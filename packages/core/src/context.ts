@@ -59,6 +59,16 @@ export function getRouter(): ModelRouter {
   return router;
 }
 
+/**
+ * Replaces the router for a test that needs a provider to fail.
+ *
+ * Degradation is a product behaviour, not a hypothetical: it has to be exercised the same way
+ * everything else is. Call `resetRouter()` afterwards.
+ */
+export function setRouterForTests(replacement: ModelRouter): void {
+  router = replacement;
+}
+
 export function resetRouter(): void {
   router = null;
 }
