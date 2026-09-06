@@ -34,7 +34,8 @@
     "start:web": "node apps/web/.next/standalone/apps/web/server.js",
     "start:worker": "pnpm --filter @growthos/worker start",
     "check:migrations": "./scripts/migration-check.sh",
-    "check:backup": "./scripts/backup-restore-check.sh"
+    "check:backup": "./scripts/backup-restore-check.sh",
+    "cost:model": "tsx packages/core/src/scripts/cost-model.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
