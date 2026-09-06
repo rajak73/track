@@ -1,0 +1,1269 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  CalendarClock,
+  Check,
+  Clapperboard,
+  Copy,
+  ExternalLink,
+  History,
+  Languages,
+  Link2,
+  Play,
+  RefreshCw,
+  Save,
+  Send,
+  Sparkles,
+  Trash2,
+  XCircle,
+} from "lucide-react";
+import { CONTENT_FORMAT_META, CONTENT_FORMATS, LANGUAGES } from "@growthos/shared";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { StatusBadge } from "@/components/app/status-badge";
+import { PageHeader } from "@/components/app/page-header";
+import { ExportPanel } from "./export-panel";
+import { api, waitForJob } from "@/lib/fetcher";
+import { formatDateTime, labelize, timeAgo } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+interface Scene {
+  index: number;
+  durationSec: number;
+  onScreenText: string;
+  voiceover: string;
+  visual: string;
+}
+interface Version {
+  id: string;
+  version: number;
+  language: string;
+  region: string | null;
+  hook: string;
+  caption: string;
+  script: Scene[];
+  cta: string;
+  hashtags: string[];
+  templateKey: string | null;
+  stage: string;
+  previewAssetIds: string[];
+  finalAssetIds: string[];
+  culturalNotes: string[];
+  note: string | null;
+  createdAt: string;
+  localizedFromId: string | null;
+}
+interface Asset {
+  id: string;
+  kind: string;
+  url: string;
+  label: string | null;
+  width: number | null;
+  height: number | null;
+  durationSec: number | null;
+  metadata: Record<string, unknown>;
+}
+interface Publication {
+  id: string;
+  platform: string;
+  status: string;
+  externalUrl: string | null;
+  scheduledFor: string;
+  publishedAt: string | null;
+  attempts: number;
+  lastError: string | null;
+  socialAccount: { platform: string; handle: string };
+  metrics: {
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+    saves: number;
+    linkClicks: number;
+    whatsappClicks: number;
+  }[];
+}
+export interface ContentView {
+  id: string;
+  title: string;
+  format: string;
+  language: string;
+  status: string;
+  scheduledAt: string | null;
+  timezone: string;
+  publishedAt: string | null;
+  attributionCode: string;
+  aiGenerated: boolean;
+  generationCredits: number;
+  generationCostUsd: number;
+  currentVersionId: string | null;
+  currentVersion: Version | null;
+  versions: Version[];
+  assets: Asset[];
+  publications: Publication[];
+  trackingLinks: {
+    id: string;
+    code: string;
+    kind: string;
+    destinationUrl: string;
+    clicks: number;
+    label: string | null;
+  }[];
+  opportunity: {
+    hook: string;
+    concept: string;
+    reason: string;
+    trend: { id: string; title: string; trendStatus: string } | null;
+  } | null;
+  templates: { key: string; name: string; description: string; credits: number }[];
+}
+
+export function ContentEditor({
+  brandId,
+  item,
+  accounts,
+  role,
+  timezone,
+  trackingBase,
+  languages,
+}: {
+  brandId: string;
+  item: ContentView;
+  accounts: { id: string; platform: string; handle: string }[];
+  role: string;
+  timezone: string;
+  trackingBase: string;
+  languages: string[];
+}) {
+  const router = useRouter();
+  const v = item.currentVersion;
+  const [form, setForm] = useState({
+    hook: v?.hook ?? "",
+    caption: v?.caption ?? "",
+    cta: v?.cta ?? "",
+    hashtags: (v?.hashtags ?? []).join(" "),
+    script: (v?.script ?? []) as Scene[],
+    templateKey: v?.templateKey ?? "",
+  });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [localizeOpen, setLocalizeOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const canEdit = ["OWNER", "ADMIN", "EDITOR"].includes(role);
+  const canApprove = ["OWNER", "ADMIN", "EDITOR", "REVIEWER"].includes(role);
+  const dirty = v
+    ? form.hook !== v.hook ||
+      form.caption !== v.caption ||
+      form.cta !== v.cta ||
+      form.hashtags !== v.hashtags.join(" ") ||
+      JSON.stringify(form.script) !== JSON.stringify(v.script) ||
+      (form.templateKey || null) !== v.templateKey
+    : false;
+  const assetsOf = (ids: string[]) =>
+    ids.map((id) => item.assets.find((a) => a.id === id)).filter((a): a is Asset => Boolean(a));
+  const previews = v ? assetsOf(v.previewAssetIds) : [];
+  const finals = v ? assetsOf(v.finalAssetIds) : [];
+  const video = finals.find((a) => a.kind === "VIDEO");
+  const finalImages = finals.filter((a) => a.kind === "IMAGE" && a.metadata?.role !== "cover");
+  const isVideo = CONTENT_FORMAT_META[item.format]?.isVideo;
+  const locked = item.status === "PUBLISHED" || item.status === "PUBLISHING";
+
+  async function run(key: string, fn: () => Promise<void>, success?: string) {
+    setBusy(key);
+    try {
+      await fn();
+      if (success) toast.success(success);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+  const post = (path: string, json?: unknown) =>
+    api(`/api/brands/${brandId}/content/${item.id}${path}`, { method: "POST", json });
+  const runJob = async (path: string, json?: unknown) => {
+    const job = await api<{ id: string }>(`/api/brands/${brandId}/content/${item.id}${path}`, {
+      method: "POST",
+      json,
+    });
+    const done = await waitForJob(job.id);
+    if (done.status !== "SUCCESS") throw new Error(done.error ?? "Job failed");
+    return done.result;
+  };
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={
+          <Link href={`/app/b/${brandId}/studio`} className="hover:underline">
+            ← Studio
+          </Link>
+        }
+        title={item.title}
+        description={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <StatusBadge status={item.status} />
+            <Badge variant="outline">{labelize(item.format)}</Badge>
+            <Badge variant="outline">{labelize(v?.language ?? item.language)}</Badge>
+            {v ? (
+              <Badge variant="muted">
+                v{v.version} · {v.stage}
+              </Badge>
+            ) : null}
+            <span className="text-xs">{item.generationCredits} credits used</span>
+          </span>
+        }
+        actions={
+          <>
+            {canEdit && !locked ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  run(
+                    "dup",
+                    async () => {
+                      const c = (await post("/duplicate")) as { id: string };
+                      router.push(`/app/b/${brandId}/studio/${c.id}`);
+                    },
+                    "Duplicated",
+                  )
+                }
+                loading={busy === "dup"}
+              >
+                <Copy /> Duplicate
+              </Button>
+            ) : null}
+            {canEdit && locked ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  run(
+                    "dup",
+                    async () => {
+                      const c = (await post("/duplicate")) as { id: string };
+                      router.push(`/app/b/${brandId}/studio/${c.id}`);
+                    },
+                    "Duplicated",
+                  )
+                }
+                loading={busy === "dup"}
+              >
+                <Copy /> Duplicate
+              </Button>
+            ) : null}
+            {canEdit && item.status !== "PUBLISHED" ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive"
+                onClick={() => {
+                  if (confirm("Delete this content and all versions?"))
+                    void run(
+                      "del",
+                      async () => {
+                        await api(`/api/brands/${brandId}/content/${item.id}`, {
+                          method: "DELETE",
+                        });
+                        router.push(`/app/b/${brandId}/studio`);
+                      },
+                      "Deleted",
+                    );
+                }}
+                loading={busy === "del"}
+              >
+                <Trash2 />
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-6">
+          <Tabs defaultValue="edit">
+            <TabsList>
+              <TabsTrigger value="edit">Edit</TabsTrigger>
+              <TabsTrigger value="script">Script & storyboard</TabsTrigger>
+              <TabsTrigger value="versions">Versions ({item.versions.length})</TabsTrigger>
+              <TabsTrigger value="publishing">Publishing</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="edit">
+              <Card>
+                <CardContent className="space-y-4 pt-5">
+                  <div className="space-y-1.5">
+                    <Label>Hook</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        value={form.hook}
+                        onChange={(e) => setForm({ ...form, hook: e.target.value })}
+                        disabled={!canEdit || locked}
+                        data-testid="hook-input"
+                      />
+                      {canEdit && !locked ? (
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          title="Regenerate hook"
+                          onClick={() =>
+                            run(
+                              "hook",
+                              async () => {
+                                await post("/regenerate", { part: "hook" });
+                              },
+                              "New hook generated",
+                            )
+                          }
+                          loading={busy === "hook"}
+                        >
+                          <RefreshCw />
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Caption</Label>
+                    <div className="flex gap-2">
+                      <Textarea
+                        rows={6}
+                        value={form.caption}
+                        onChange={(e) => setForm({ ...form, caption: e.target.value })}
+                        disabled={!canEdit || locked}
+                      />
+                      {canEdit && !locked ? (
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          title="Regenerate caption"
+                          onClick={() =>
+                            run(
+                              "caption",
+                              async () => {
+                                await post("/regenerate", { part: "caption" });
+                              },
+                              "Caption rewritten",
+                            )
+                          }
+                          loading={busy === "caption"}
+                        >
+                          <RefreshCw />
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>CTA</Label>
+                      <Input
+                        value={form.cta}
+                        onChange={(e) => setForm({ ...form, cta: e.target.value })}
+                        disabled={!canEdit || locked}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Hashtags</Label>
+                      <Input
+                        value={form.hashtags}
+                        onChange={(e) => setForm({ ...form, hashtags: e.target.value })}
+                        disabled={!canEdit || locked}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Template</Label>
+                      <Select
+                        value={form.templateKey}
+                        onChange={(e) => setForm({ ...form, templateKey: e.target.value })}
+                        disabled={!canEdit || locked}
+                      >
+                        {item.templates.map((t) => (
+                          <option key={t.key} value={t.key}>
+                            {t.name} — {t.description} ({t.credits} cr)
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Format</Label>
+                      <Select
+                        value={item.format}
+                        disabled={!canEdit || locked}
+                        onChange={(e) =>
+                          run(
+                            "format",
+                            async () => {
+                              await post("/format", { format: e.target.value });
+                            },
+                            "Format changed — new version created",
+                          )
+                        }
+                      >
+                        {CONTENT_FORMATS.map((f) => (
+                          <option key={f} value={f}>
+                            {labelize(f)} · {CONTENT_FORMAT_META[f]?.baseCredits} cr
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                  </div>
+                  {canEdit && !locked ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        onClick={() =>
+                          run(
+                            "save",
+                            async () => {
+                              await api(`/api/brands/${brandId}/content/${item.id}/version`, {
+                                method: "PATCH",
+                                json: {
+                                  hook: form.hook,
+                                  caption: form.caption,
+                                  cta: form.cta,
+                                  hashtags: form.hashtags.split(/\s+/).filter(Boolean),
+                                  script: form.script,
+                                  templateKey: form.templateKey || undefined,
+                                },
+                              });
+                            },
+                            "Saved as a new version",
+                          )
+                        }
+                        disabled={!dirty}
+                        loading={busy === "save"}
+                        data-testid="save-version"
+                      >
+                        <Save /> Save as new version
+                      </Button>
+                      <Button variant="outline" onClick={() => setLocalizeOpen(true)}>
+                        <Languages /> Localize
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() =>
+                          run(
+                            "all",
+                            async () => {
+                              await post("/regenerate", { part: "all" });
+                            },
+                            "Regenerated entire creative",
+                          )
+                        }
+                        loading={busy === "all"}
+                      >
+                        <Sparkles /> Regenerate all
+                      </Button>
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="script">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Storyboard</CardTitle>
+                  <CardDescription>
+                    Scene-by-scene on-screen text, voiceover and visual direction. Preview frames
+                    are low-res; final render uses 1080×1920.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {form.script.map((s, i) => (
+                    <div
+                      key={i}
+                      className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[96px_1fr]"
+                    >
+                      <div className="bg-muted overflow-hidden rounded-md">
+                        {previews[i] ? (
+                          <img src={previews[i]!.url} alt="" className="w-full" />
+                        ) : (
+                          <div className="text-muted-foreground flex h-full min-h-[120px] items-center justify-center text-xs">
+                            Scene {i + 1}
+                          </div>
+                        )}
+                      </div>
+                      <div className="grid gap-2">
+                        <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                          <span className="text-foreground font-semibold">Scene {i + 1}</span>
+                          <Input
+                            type="number"
+                            step="0.5"
+                            min={0.5}
+                            max={60}
+                            className="h-7 w-20"
+                            value={s.durationSec}
+                            disabled={!canEdit || locked}
+                            onChange={(e) =>
+                              setForm({
+                                ...form,
+                                script: form.script.map((x, j) =>
+                                  j === i ? { ...x, durationSec: Number(e.target.value) } : x,
+                                ),
+                              })
+                            }
+                          />{" "}
+                          sec
+                        </div>
+                        <Input
+                          value={s.onScreenText}
+                          placeholder="On-screen text"
+                          disabled={!canEdit || locked}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              script: form.script.map((x, j) =>
+                                j === i ? { ...x, onScreenText: e.target.value } : x,
+                              ),
+                            })
+                          }
+                        />
+                        <Input
+                          value={s.voiceover}
+                          placeholder="Voiceover"
+                          disabled={!canEdit || locked}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              script: form.script.map((x, j) =>
+                                j === i ? { ...x, voiceover: e.target.value } : x,
+                              ),
+                            })
+                          }
+                        />
+                        <Input
+                          value={s.visual}
+                          placeholder="Visual direction"
+                          disabled={!canEdit || locked}
+                          className="text-muted-foreground"
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              script: form.script.map((x, j) =>
+                                j === i ? { ...x, visual: e.target.value } : x,
+                              ),
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  {canEdit && !locked ? (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            script: [
+                              ...form.script,
+                              {
+                                index: form.script.length,
+                                durationSec: 3,
+                                onScreenText: "",
+                                voiceover: "",
+                                visual: "",
+                              },
+                            ],
+                          })
+                        }
+                      >
+                        Add scene
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          run(
+                            "script",
+                            async () => {
+                              await post("/regenerate", { part: "script" });
+                            },
+                            "Script regenerated",
+                          )
+                        }
+                        loading={busy === "script"}
+                      >
+                        <RefreshCw /> Regenerate script
+                      </Button>
+                      {dirty ? (
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            run(
+                              "save",
+                              async () => {
+                                await api(`/api/brands/${brandId}/content/${item.id}/version`, {
+                                  method: "PATCH",
+                                  json: { script: form.script, note: "Storyboard edit" },
+                                });
+                              },
+                              "Saved",
+                            )
+                          }
+                          loading={busy === "save"}
+                        >
+                          <Save /> Save
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {v?.culturalNotes.length ? (
+                    <div className="bg-accent/60 rounded-lg p-3 text-xs">
+                      <div className="mb-1 font-semibold">Localization notes</div>
+                      <ul className="list-disc pl-4">
+                        {v.culturalNotes.map((n) => (
+                          <li key={n}>{n}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="versions">
+              <Card>
+                <CardContent className="divide-y pt-2">
+                  {item.versions.map((ver) => (
+                    <div
+                      key={ver.id}
+                      className={cn(
+                        "flex items-center justify-between gap-3 py-3",
+                        ver.id === item.currentVersionId && "bg-primary/5 -mx-5 px-5",
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 text-sm">
+                          <History className="text-muted-foreground size-3.5" />
+                          <b>v{ver.version}</b>
+                          <Badge variant={ver.stage === "FINAL" ? "success" : "muted"}>
+                            {ver.stage}
+                          </Badge>
+                          <Badge variant="outline">{labelize(ver.language)}</Badge>
+                          {ver.id === item.currentVersionId ? <Badge>current</Badge> : null}
+                        </div>
+                        <div className="text-muted-foreground mt-0.5 truncate text-xs">
+                          {ver.note ?? "—"} · {timeAgo(ver.createdAt)} · “{ver.hook}”
+                        </div>
+                      </div>
+                      {ver.id !== item.currentVersionId && canEdit && !locked ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            run(
+                              `act-${ver.id}`,
+                              async () => {
+                                await post(`/version/${ver.id}/activate`);
+                              },
+                              `Version ${ver.version} is now current`,
+                            )
+                          }
+                          loading={busy === `act-${ver.id}`}
+                        >
+                          Use this
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="publishing">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Publications</CardTitle>
+                  <CardDescription>
+                    Each account gets its own idempotent publication with retries and metrics.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {item.publications.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">Not scheduled yet.</p>
+                  ) : (
+                    item.publications.map((p) => (
+                      <div key={p.id} className="rounded-lg border p-3 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline">{p.platform}</Badge>
+                          <span>@{p.socialAccount.handle}</span>
+                          <StatusBadge status={p.status} />
+                          <span className="text-muted-foreground text-xs">
+                            {p.publishedAt
+                              ? `Published ${formatDateTime(p.publishedAt, timezone)}`
+                              : `Scheduled ${formatDateTime(p.scheduledFor, timezone)}`}{" "}
+                            · attempts {p.attempts}
+                          </span>
+                          {p.externalUrl ? (
+                            <a
+                              href={p.externalUrl}
+                              className="text-primary ml-auto inline-flex items-center gap-1 text-xs hover:underline"
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <ExternalLink className="size-3" /> View post
+                            </a>
+                          ) : null}
+                        </div>
+                        {p.lastError ? (
+                          <p className="text-destructive mt-1 text-xs">{p.lastError}</p>
+                        ) : null}
+                        {p.metrics[0] ? (
+                          <div className="mt-2 grid grid-cols-4 gap-2 text-center text-xs sm:grid-cols-7">
+                            {Object.entries({
+                              views: p.metrics[0].views,
+                              likes: p.metrics[0].likes,
+                              comments: p.metrics[0].comments,
+                              shares: p.metrics[0].shares,
+                              saves: p.metrics[0].saves,
+                              clicks: p.metrics[0].linkClicks,
+                              whatsapp: p.metrics[0].whatsappClicks,
+                            }).map(([k, val]) => (
+                              <div key={k} className="bg-muted rounded p-1.5">
+                                <div className="font-semibold">{val}</div>
+                                <div className="text-muted-foreground">{k}</div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+                        {(p.status === "FAILED" || p.status === "RETRYING") && canEdit ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2"
+                            onClick={() =>
+                              run(
+                                `retry-${p.id}`,
+                                async () => {
+                                  await post(`/publications/${p.id}/retry`);
+                                },
+                                "Retry queued",
+                              )
+                            }
+                            loading={busy === `retry-${p.id}`}
+                          >
+                            <RefreshCw /> Retry now
+                          </Button>
+                        ) : null}
+                      </div>
+                    ))
+                  )}
+                  <div className="bg-muted rounded-lg p-3 text-xs">
+                    <div className="mb-1 flex items-center gap-1 font-semibold">
+                      <Link2 className="size-3.5" /> Tracking links
+                    </div>
+                    {item.trackingLinks.length === 0 ? (
+                      <p className="text-muted-foreground">
+                        Add a WhatsApp or website link to attribute leads and revenue to this post.
+                      </p>
+                    ) : (
+                      item.trackingLinks.map((l) => (
+                        <div key={l.id} className="flex items-center justify-between gap-2 py-1">
+                          <span className="truncate">
+                            <Badge variant="outline" className="mr-1">
+                              {l.kind}
+                            </Badge>
+                            <code>
+                              {trackingBase}
+                              {l.code}
+                            </code>
+                          </span>
+                          <span className="text-muted-foreground shrink-0">{l.clicks} clicks</span>
+                        </div>
+                      ))
+                    )}
+                    {canEdit ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-2"
+                        onClick={() => setLinkOpen(true)}
+                      >
+                        Add tracking link
+                      </Button>
+                    ) : null}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        <div className="space-y-4">
+          <Card className="overflow-hidden">
+            <div
+              className={cn("bg-black", isVideo ? "aspect-[9/16] max-h-[520px]" : "aspect-square")}
+            >
+              {video ? (
+                <video
+                  src={video.url}
+                  controls
+                  className="h-full w-full object-contain"
+                  poster={finals.find((a) => a.metadata?.role === "cover")?.url}
+                />
+              ) : finalImages[0] ? (
+                <img src={finalImages[0].url} alt="" className="h-full w-full object-contain" />
+              ) : previews[0] ? (
+                <img
+                  src={previews[0].url}
+                  alt=""
+                  className="h-full w-full object-contain opacity-90"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-white/60">
+                  No preview yet
+                </div>
+              )}
+            </div>
+            <CardContent className="space-y-2 pt-3 text-xs">
+              {finals.length ? (
+                <div className="flex items-center gap-1 text-emerald-600">
+                  <Check className="size-3.5" /> Final render ready ({finals.length} asset
+                  {finals.length > 1 ? "s" : ""})
+                </div>
+              ) : (
+                <div className="text-muted-foreground">
+                  Showing cheap preview frames. Final render produces{" "}
+                  {isVideo ? "a 1080×1920 MP4" : "1080px images"}.
+                </div>
+              )}
+              {finalImages.length > 1 ? (
+                <div className="flex gap-1 overflow-x-auto">
+                  {finalImages.map((a) => (
+                    <img key={a.id} src={a.url} alt="" className="h-14 w-14 rounded object-cover" />
+                  ))}
+                </div>
+              ) : previews.length > 1 ? (
+                <div className="flex gap-1 overflow-x-auto">
+                  {previews.map((a) => (
+                    <img key={a.id} src={a.url} alt="" className="h-14 rounded object-cover" />
+                  ))}
+                </div>
+              ) : null}
+              {item.aiGenerated ? (
+                <div className="text-muted-foreground">
+                  Labelled “AI-assisted content”. Provenance stored on the item.
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          {(v?.stage === "FINAL" || item.format === "TEXT_POST") && canApprove ? (
+            <ExportPanel
+              brandId={brandId}
+              contentId={item.id}
+              alreadyPublished={item.status === "PUBLISHED"}
+            />
+          ) : null}
+
+          <Card className="p-4">
+            <div className="text-sm font-semibold">Next step</div>
+            <div className="mt-3 space-y-2">
+              {v && v.stage !== "FINAL" && item.format !== "TEXT_POST" && canApprove && !locked ? (
+                <Button
+                  className="w-full"
+                  onClick={() =>
+                    run(
+                      "render",
+                      async () => {
+                        await runJob("/render");
+                      },
+                      "Final creative rendered",
+                    )
+                  }
+                  loading={busy === "render"}
+                  data-testid="render-final"
+                >
+                  <Clapperboard /> Approve preview & render final (
+                  {CONTENT_FORMAT_META[item.format]?.baseCredits} cr)
+                </Button>
+              ) : null}
+              {(v?.stage === "FINAL" || item.format === "TEXT_POST") &&
+              ["NEEDS_APPROVAL", "APPROVED", "DRAFT", "FAILED"].includes(item.status) &&
+              canApprove ? (
+                <>
+                  {item.status === "NEEDS_APPROVAL" ? (
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() =>
+                        run(
+                          "approve",
+                          async () => {
+                            await post("/approve");
+                          },
+                          "Approved",
+                        )
+                      }
+                      loading={busy === "approve"}
+                    >
+                      <Check /> Approve content
+                    </Button>
+                  ) : null}
+                  <Button
+                    className="w-full"
+                    onClick={() => setScheduleOpen(true)}
+                    disabled={accounts.length === 0}
+                    data-testid="schedule-open"
+                  >
+                    <CalendarClock /> Schedule
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    onClick={() => setScheduleOpen(true)}
+                    disabled={accounts.length === 0}
+                  >
+                    <Send /> Publish now
+                  </Button>
+                  {accounts.length === 0 ? (
+                    <p className="text-muted-foreground text-xs">
+                      Connect a social account in Integrations first.
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
+              {item.status === "SCHEDULED" && canEdit ? (
+                <>
+                  <p className="text-muted-foreground text-xs">
+                    Scheduled for {formatDateTime(item.scheduledAt, timezone)} ({timezone}).
+                  </p>
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => setScheduleOpen(true)}
+                  >
+                    <CalendarClock /> Reschedule
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    onClick={() =>
+                      run(
+                        "now",
+                        async () => {
+                          await runJob("/publish-now");
+                        },
+                        "Published",
+                      )
+                    }
+                    loading={busy === "now"}
+                    data-testid="publish-now"
+                  >
+                    <Play /> Publish now
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="text-destructive w-full"
+                    onClick={() =>
+                      run(
+                        "cancel",
+                        async () => {
+                          await post("/cancel");
+                        },
+                        "Schedule cancelled",
+                      )
+                    }
+                    loading={busy === "cancel"}
+                  >
+                    <XCircle /> Cancel schedule
+                  </Button>
+                </>
+              ) : null}
+              {item.status === "PUBLISHED" ? (
+                <p className="text-muted-foreground text-sm">
+                  Published {formatDateTime(item.publishedAt, timezone)}. Metrics sync every 15
+                  minutes; leads and revenue attribute via the tracking links.
+                </p>
+              ) : null}
+              {item.status === "PUBLISHING" ? (
+                <p className="text-muted-foreground text-sm">Publishing in progress…</p>
+              ) : null}
+            </div>
+          </Card>
+
+          {item.opportunity ? (
+            <Card className="p-4 text-xs">
+              <div className="text-sm font-semibold">Origin</div>
+              <p className="text-muted-foreground mt-1">{item.opportunity.reason}</p>
+              {item.opportunity.trend ? (
+                <Link
+                  href={`/app/b/${brandId}/trends/${item.opportunity.trend.id}`}
+                  className="text-primary mt-2 block hover:underline"
+                >
+                  Trend: {item.opportunity.trend.title}
+                </Link>
+              ) : null}
+            </Card>
+          ) : null}
+        </div>
+      </div>
+
+      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Schedule or publish</DialogTitle>
+            <DialogDescription>
+              Times are in {timezone}. Mock publishers are used until Meta/YouTube credentials are
+              configured.
+            </DialogDescription>
+          </DialogHeader>
+          <ScheduleForm
+            accounts={accounts}
+            timezone={timezone}
+            onSchedule={(when, ids) => {
+              setScheduleOpen(false);
+              void run(
+                "schedule",
+                async () => {
+                  await post("/schedule", { scheduledAt: when, timezone, socialAccountIds: ids });
+                },
+                "Scheduled",
+              );
+            }}
+            onNow={(ids) => {
+              setScheduleOpen(false);
+              void run(
+                "now",
+                async () => {
+                  await post("/schedule", {
+                    scheduledAt: new Date().toISOString(),
+                    timezone,
+                    socialAccountIds: ids,
+                  });
+                  await runJob("/publish-now");
+                },
+                "Published",
+              );
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={localizeOpen} onOpenChange={setLocalizeOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Localize</DialogTitle>
+            <DialogDescription>
+              Cultural adaptation, not literal translation: idioms, ₹ pricing, local CTAs and tone.
+              Creates a new version linked to this one.
+            </DialogDescription>
+          </DialogHeader>
+          <LocalizeForm
+            languages={languages}
+            current={v?.language ?? "en"}
+            onSubmit={(language, region) => {
+              setLocalizeOpen(false);
+              void run(
+                "loc",
+                async () => {
+                  await runJob("/localize", { language, region: region || undefined });
+                },
+                `Localized to ${LANGUAGES[language]?.name ?? language}`,
+              );
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add tracking link</DialogTitle>
+            <DialogDescription>
+              The short link is appended to the caption and attributes clicks, leads and revenue to
+              this post.
+            </DialogDescription>
+          </DialogHeader>
+          <LinkForm
+            onSubmit={(kind, destinationUrl, label) => {
+              setLinkOpen(false);
+              void run(
+                "link",
+                async () => {
+                  await post("/tracking-link", { kind, destinationUrl, label });
+                },
+                "Tracking link created",
+              );
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function ScheduleForm({
+  accounts,
+  timezone,
+  onSchedule,
+  onNow,
+}: {
+  accounts: { id: string; platform: string; handle: string }[];
+  timezone: string;
+  onSchedule: (isoLocal: string, ids: string[]) => void;
+  onNow: (ids: string[]) => void;
+}) {
+  const [ids, setIds] = useState<string[]>(accounts.map((a) => a.id));
+  const d = new Date(Date.now() + 60 * 60_000);
+  const [when, setWhen] = useState(
+    new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16),
+  );
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Label>Accounts</Label>
+        <div className="flex flex-wrap gap-2">
+          {accounts.map((a) => {
+            const on = ids.includes(a.id);
+            return (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => setIds(on ? ids.filter((x) => x !== a.id) : [...ids, a.id])}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs",
+                  on ? "border-primary bg-primary/10 text-primary" : "",
+                )}
+              >
+                {a.platform} · @{a.handle}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label>Date & time ({timezone})</Label>
+        <Input
+          type="datetime-local"
+          value={when}
+          onChange={(e) => setWhen(e.target.value)}
+          data-testid="schedule-datetime"
+        />
+      </div>
+      <div className="flex gap-2">
+        <Button
+          className="flex-1"
+          disabled={!ids.length}
+          onClick={() => onSchedule(new Date(when).toISOString(), ids)}
+          data-testid="schedule-confirm"
+        >
+          <CalendarClock /> Schedule
+        </Button>
+        <Button
+          variant="secondary"
+          className="flex-1"
+          disabled={!ids.length}
+          onClick={() => onNow(ids)}
+          data-testid="publish-now-confirm"
+        >
+          <Send /> Publish now
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function LocalizeForm({
+  languages,
+  current,
+  onSubmit,
+}: {
+  languages: string[];
+  current: string;
+  onSubmit: (language: string, region: string) => void;
+}) {
+  const options = Object.values(LANGUAGES).filter((l) => l.enabled && l.code !== current);
+  const [language, setLanguage] = useState(
+    options.find((l) => languages.includes(l.code))?.code ?? options[0]?.code ?? "hinglish",
+  );
+  const [region, setRegion] = useState("");
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Label>Target language</Label>
+        <Select value={language} onChange={(e) => setLanguage(e.target.value)}>
+          {options.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name} {l.nativeName !== l.name ? `(${l.nativeName})` : ""}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="space-y-1.5">
+        <Label>Region / city (optional)</Label>
+        <Input
+          value={region}
+          onChange={(e) => setRegion(e.target.value)}
+          placeholder="Delhi NCR, Hyderabad, Tier-2 North"
+        />
+      </div>
+      <Button
+        className="w-full"
+        onClick={() => onSubmit(language, region)}
+        data-testid="localize-confirm"
+      >
+        <Languages /> Localize
+      </Button>
+    </div>
+  );
+}
+
+function LinkForm({
+  onSubmit,
+}: {
+  onSubmit: (kind: string, destinationUrl: string, label: string) => void;
+}) {
+  const [kind, setKind] = useState("WHATSAPP");
+  const [dest, setDest] = useState("");
+  const [label, setLabel] = useState("");
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Label>Type</Label>
+        <Select value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="WHATSAPP">WhatsApp click-to-chat</option>
+          <option value="WEBSITE">Website (UTM tagged)</option>
+          <option value="LEAD_FORM">Lead form</option>
+          <option value="CUSTOM">Custom</option>
+        </Select>
+      </div>
+      <div className="space-y-1.5">
+        <Label>{kind === "WHATSAPP" ? "WhatsApp number" : "Destination URL"}</Label>
+        <Input
+          value={dest}
+          onChange={(e) => setDest(e.target.value)}
+          placeholder={kind === "WHATSAPP" ? "919876543210" : "https://yourbrand.in/offer"}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label>Label</Label>
+        <Input
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          placeholder="Diwali offer"
+        />
+      </div>
+      <Button className="w-full" disabled={!dest} onClick={() => onSubmit(kind, dest, label)}>
+        Create link
+      </Button>
+    </div>
+  );
+}

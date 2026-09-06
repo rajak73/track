@@ -1,0 +1,22 @@
+{
+  "name": "@growthos/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@growthos/db": "workspace:*",
+    "@growthos/jobs": "workspace:*",
+    "@growthos/shared": "workspace:*",
+    "dotenv": "^17.4.2",
+    "@growthos/core": "workspace:*",
+    "bullmq": "^5.81.4",
+    "ioredis": "^5.11.1"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.13"
+  }
+}
