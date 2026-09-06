@@ -658,6 +658,7 @@ model ContentItem {
 
   @@index([brandId, status])
   @@index([brandId, scheduledAt])
+  @@index([opportunityId])
 }
 
 model ContentVersion {
@@ -739,6 +740,7 @@ model MediaAsset {
   brand       Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
 
   @@index([brandId, kind])
+  @@index([lifecycle, createdAt])
 }
 
 /// What a brand sells. Generic across verticals: a salon Service, a restaurant Menu item,
@@ -852,6 +854,7 @@ model Generation {
   @@index([organizationId, createdAt])
   @@index([brandId])
   @@index([provider, model])
+  @@index([contentItemId])
 }
 
 // =====================================================================
@@ -1017,6 +1020,8 @@ model Lead {
   @@index([brandId, createdAt])
   @@index([email])
   @@index([phone])
+  @@index([firstTouchContentId])
+  @@index([lastTouchContentId])
 }
 
 enum TouchType {
@@ -1045,6 +1050,8 @@ model AttributionTouch {
 
   @@index([leadId, occurredAt])
   @@index([contentItemId])
+  @@index([trackingLinkId])
+  @@index([publicationId])
 }
 
 model Conversion {
@@ -1074,6 +1081,8 @@ model Conversion {
   revenueEvents RevenueEvent[]
 
   @@index([brandId, occurredAt])
+  @@index([leadId])
+  @@index([contentItemId])
 }
 
 model RevenueEvent {
@@ -1106,6 +1115,7 @@ model RevenueEvent {
   @@unique([brandId, source, externalId])
   @@index([brandId, occurredAt])
   @@index([contentItemId])
+  @@index([conversionId])
 }
 
 // =====================================================================
@@ -1176,6 +1186,7 @@ model ContentPerformanceRecord {
   @@index([industry, language, contentFormat])
   @@index([vertical, city, language])
   @@index([organizationId])
+  @@index([contentItemId])
 }
 
 model BrandInsight {
@@ -1301,6 +1312,7 @@ model Job {
   @@index([status, createdAt])
   @@index([type])
   @@index([brandId])
+  @@index([organizationId, status])
 }
 
 // =====================================================================
