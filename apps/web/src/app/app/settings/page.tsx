@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SettingsForm } from "./form";
 import { Badge } from "@/components/ui/badge";
+import { Download } from "lucide-react";
 
 export const metadata = { title: "Settings" };
 
@@ -29,6 +30,32 @@ export default async function SettingsPage() {
           user={{ name: user.name ?? "", email: user.email }}
           canEdit={["OWNER", "ADMIN"].includes(org.role)}
         />
+        {["OWNER", "ADMIN"].includes(org.role) ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Your data</CardTitle>
+              <CardDescription>
+                Take your business data with you at any time: brands, brand brain, offerings,
+                content history, publications, leads, conversions, revenue and performance records.
+                Provider credentials and other organizations are never included.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <a
+                href={`/api/organizations/${org.id}/export`}
+                className="border-input hover:bg-accent inline-flex h-10 items-center gap-2 rounded-lg border px-4 font-medium"
+                data-testid="export-organization-data"
+              >
+                <Download className="size-4" /> Download export (JSON)
+              </a>
+              <p className="text-muted-foreground text-xs">
+                Retention periods are still a legal decision (see docs/OPEN_DECISIONS.md). To remove
+                a specific customer&apos;s personal data, use the erasure action on that lead — it
+                keeps the booking and its revenue while removing the person.
+              </p>
+            </CardContent>
+          </Card>
+        ) : null}
         <Card>
           <CardHeader>
             <CardTitle>Identity consent registry</CardTitle>

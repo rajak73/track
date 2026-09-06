@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Eraser, Plus } from "lucide-react";
 import { LEAD_STATUSES } from "@growthos/shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -176,5 +176,95 @@ export function LeadFilters({ brandId, current }: { brandId: string; current?: s
         ))}
       </Select>
     </div>
+  );
+}
+
+/**
+ * Erasure request handling (production activation §46).
+ *
+ * Wording matters here: staff need to understand that the default keeps the booking and the
+ * money while removing the person, and that the alternative changes their revenue history.
+ */
+export function LeadErasure({
+  brandId,
+  leadId,
+  name,
+}: {
+  brandId: string;
+  leadId: string;
+  name: string;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function run(mode: "ANONYMIZE" | "DELETE") {
+    setBusy(true);
+    try {
+      await api(`/api/brands/${brandId}/leads/${leadId}`, {
+        method: "DELETE",
+        json: { mode, reason, acknowledgeRevenueChange: mode === "DELETE" },
+      });
+      toast.success(
+        mode === "ANONYMIZE"
+          ? "Personal details removed. The booking and its revenue are unchanged."
+          : "Lead and its bookings deleted. Revenue totals have changed.",
+      );
+      setOpen(false);
+      setReason("");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not complete the request");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`Erasure request for ${name}`}>
+          <Eraser className="size-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Erasure request</DialogTitle>
+          <DialogDescription>Recorded in the audit log with who asked and why.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <Input
+            placeholder="Why is this being removed?"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            data-testid="erasure-reason"
+          />
+          <Button
+            className="w-full"
+            loading={busy}
+            disabled={reason.trim().length < 3}
+            onClick={() => run("ANONYMIZE")}
+            data-testid="erasure-anonymize"
+          >
+            Remove personal details, keep the booking
+          </Button>
+          <Button
+            variant="outline"
+            className="w-full"
+            loading={busy}
+            disabled={reason.trim().length < 3}
+            onClick={() => run("DELETE")}
+            data-testid="erasure-delete"
+          >
+            Delete everything, including revenue history
+          </Button>
+          <p className="text-muted-foreground text-xs">
+            The first option is almost always the right one: the salon&apos;s books stay correct and
+            the customer is no longer identifiable.
+          </p>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
