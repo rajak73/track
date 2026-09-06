@@ -8,7 +8,12 @@ import {
   type VerificationStatus,
 } from "@growthos/db";
 import { attributeContent } from "@growthos/analytics";
-import { NotFoundError, randomCode, type AttributionModel } from "@growthos/shared";
+import {
+  NotFoundError,
+  randomCode,
+  ValidationError,
+  type AttributionModel,
+} from "@growthos/shared";
 import { sha256 } from "@growthos/integrations";
 import { appUrl } from "./context";
 import { authorizeBrand } from "./tenancy";
@@ -20,6 +25,42 @@ export async function createTrackingLink(
 ) {
   await authorizeBrand(userId, brandId, "content:update");
   return createTrackingLinkInternal(brandId, input);
+}
+
+/**
+ * Builds and validates a tracking destination (production activation §41).
+ *
+ * `/r/<code>` is a redirector on our domain, so a malformed or hostile destination would make
+ * GrowthOS a phishing tool. Only http(s) is accepted, credentials in the URL are refused
+ * (the classic "https://paytm.in@evil.example" trick), and anything unparseable is rejected
+ * rather than coerced.
+ */
+export function buildDestinationUrl(kind: TrackingLinkKind, raw: string): URL {
+  let destination = raw.trim();
+  if (!destination) throw new ValidationError("A destination is required");
+  if (kind === "WHATSAPP" && !/^https?:\/\//i.test(destination)) {
+    const digits = destination.replace(/\D/g, "");
+    if (digits.length < 10 || digits.length > 15)
+      throw new ValidationError("A WhatsApp destination needs a full phone number");
+    destination = `https://wa.me/${digits}`;
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(destination) && !/^https?:\/\//i.test(destination))
+    throw new ValidationError("Tracking links may only point at http or https destinations");
+  if (!/^https?:\/\//i.test(destination)) destination = `https://${destination}`;
+
+  let url: URL;
+  try {
+    url = new URL(destination);
+  } catch {
+    throw new ValidationError(`Not a valid destination URL: ${raw.slice(0, 80)}`);
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:")
+    throw new ValidationError("Tracking links may only point at http or https destinations");
+  if (url.username || url.password)
+    throw new ValidationError("A destination URL may not contain credentials");
+  if (!url.hostname.includes(".") && url.hostname !== "localhost")
+    throw new ValidationError(`Not a valid destination host: ${url.hostname}`);
+  return url;
 }
 
 export async function createTrackingLinkInternal(
@@ -36,11 +77,7 @@ export async function createTrackingLinkInternal(
     ? await prisma.contentItem.findFirst({ where: { id: input.contentItemId, brandId } })
     : null;
   if (input.contentItemId && !content) throw new NotFoundError("Content not found");
-  let destination = input.destinationUrl.trim();
-  if (input.kind === "WHATSAPP" && !/^https?:\/\//.test(destination))
-    destination = `https://wa.me/${destination.replace(/\D/g, "")}`;
-  if (!/^https?:\/\//.test(destination)) destination = `https://${destination}`;
-  const url = new URL(destination);
+  const url = buildDestinationUrl(input.kind, input.destinationUrl);
   if (input.kind !== "WHATSAPP") {
     url.searchParams.set("utm_source", "growthos");
     url.searchParams.set("utm_medium", "social");

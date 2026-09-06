@@ -30,7 +30,11 @@
     "test:e2e": "playwright test",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:all && pnpm build",
     "pilot:simulate": "tsx packages/core/src/scripts/pilot-simulation.ts",
-    "proof:restaurant": "tsx packages/core/src/scripts/restaurant-proof.ts"
+    "proof:restaurant": "tsx packages/core/src/scripts/restaurant-proof.ts",
+    "start:web": "node apps/web/.next/standalone/apps/web/server.js",
+    "start:worker": "pnpm --filter @growthos/worker start",
+    "check:migrations": "./scripts/migration-check.sh",
+    "check:backup": "./scripts/backup-restore-check.sh"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
