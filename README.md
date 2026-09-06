@@ -181,24 +181,65 @@ Operator documentation:
 | `docs/LEGAL_REVIEW_CHECKLIST.md` | What still needs qualified legal review |
 | `docs/OPEN_DECISIONS.md` | OD-01 – OD-10 and how to change each |
 
-## Running tests
+## Verification
+
+Two commands, split by what they need:
 
 ```bash
-pnpm test:unit          # 34 unit tests: scoring, attribution, ROI, credits math, permissions, router, rendering, mocks
-pnpm test:integration   # 24 integration tests against Postgres: tenancy, credits, trends, opportunities, generation, publishing, attribution, billing, WhatsApp, jobs
-pnpm test:e2e           # Playwright: starts a production server on :3100 and runs the critical path (see e2e/tests)
-pnpm typecheck && pnpm lint && pnpm format:check
-pnpm verify             # everything above + build
+pnpm verify        # doctor + format + lint + typecheck + unit + integration + build
+pnpm verify:full   # everything in verify, then the production-like E2E sequence
 ```
 
-E2E needs `pnpm build` first (it uses `next start`) and a seeded DB. Set `E2E_BASE_URL` to test an already running server.
+`pnpm verify` needs only Postgres. `pnpm verify:full` additionally boots a production build and
+runs Playwright, the realistic-pilot classifier, and a scratch-directory check
+(`scripts/verify-e2e.sh`). Jobs run inline during E2E, so no separate worker process is needed.
+
+Run `pnpm doctor` on its own any time the environment feels wrong — it reports free disk,
+Postgres and Redis reachability, Node/pnpm versions, ffmpeg, stale scratch directories, and the
+real state of every provider. It exits non-zero on a blocking problem, which is why `verify`
+runs it first: a full disk otherwise surfaces much later as a confusing build error.
+
+### Running tests
+
+```bash
+pnpm test:unit          # 157 unit tests: scoring, attribution, ROI, credits math, permissions, router, rendering, temp-dir safety, mocks
+pnpm test:integration   # 127 integration tests against Postgres: tenancy, credits, trends, opportunities, generation, provider degradation, publishing, attribution, billing, WhatsApp, jobs
+pnpm test:e2e           # 32 Playwright tests: starts a production server on :3100 (see e2e/tests)
+pnpm test:all           # unit then integration, as two separate processes
+pnpm typecheck && pnpm lint && pnpm format:check
+```
+
+**Unit and integration run as separate processes on purpose.** A single combined `vitest run`
+loads both projects' module graphs at once and is reliably OOM-killed (exit 137) on an 8 GB
+machine. `pnpm test:all` therefore chains two runs so memory is released in between, and the
+unit project caps itself at half the available cores (`VITEST_MAX_WORKERS` overrides this on a
+roomier CI box). Integration tests always run single-fork because they share one Postgres
+database.
+
+E2E needs `pnpm build` first (it uses `next start`) and a seeded DB. Set `E2E_BASE_URL` to test
+an already running server. For an authenticated console/network/mobile-overflow sweep of a
+running build: `BASE=http://localhost:3000 node e2e/crawl.mjs`.
 
 ## Build
 
 ```bash
-pnpm build      # prisma generate + next build (standalone output)
-pnpm start      # next start on :3000
+pnpm build         # prisma generate + next build (standalone output)
+pnpm start         # next start on :3000
+pnpm clean:cache   # drop .next/cache (regrows past 1 GB; safe to delete any time)
+pnpm clean:temp    # remove stale GrowthOS scratch directories from the OS temp dir
 ```
+
+### Disk
+
+A clean build plus an E2E run wants roughly 8 GB free. The two artefacts that grow without
+bound are `apps/web/.next/cache` (Next's incremental compiler cache, regularly over 1 GB) and
+GrowthOS scratch directories in `$TMPDIR`. Both are regeneratable and both have a cleanup
+command above; `pnpm doctor` warns before either becomes a problem.
+
+Tests clean up their own scratch directories on success, failure, exception and Ctrl-C. Only a
+`SIGKILL` (an OOM kill, say) can leave one behind, which is what `pnpm clean:temp` sweeps.
+Cleanup is guarded so it can only ever delete a directory named `growthos-<kind>-<id>` sitting
+directly in the OS temp root — see `packages/shared/src/temp-dirs.ts`.
 
 ## External integrations
 

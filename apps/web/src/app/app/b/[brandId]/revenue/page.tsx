@@ -81,7 +81,7 @@ export default async function RevenuePage({ params }: { params: Promise<{ brandI
           description="Record revenue manually, or send order.paid / payment.captured webhooks from Razorpay, Shopify or WooCommerce with the tracking code."
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 *:min-w-0 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Revenue by content</CardTitle>

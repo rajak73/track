@@ -26,9 +26,9 @@
     "test": "vitest run --project unit",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "test:all": "vitest run",
+    "test:all": "pnpm test:unit && pnpm test:integration",
     "test:e2e": "playwright test",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:all && pnpm build",
+    "verify": "pnpm doctor && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:all && pnpm build",
     "pilot:simulate": "tsx packages/core/src/scripts/pilot-simulation.ts",
     "proof:restaurant": "tsx packages/core/src/scripts/restaurant-proof.ts",
     "start:web": "node apps/web/.next/standalone/apps/web/server.js",
@@ -36,7 +36,12 @@
     "check:migrations": "./scripts/migration-check.sh",
     "check:backup": "./scripts/backup-restore-check.sh",
     "cost:model": "tsx packages/core/src/scripts/cost-model.ts",
-    "e2e:realistic": "tsx packages/core/src/scripts/realistic-pilot.ts"
+    "e2e:realistic": "tsx packages/core/src/scripts/realistic-pilot.ts",
+    "verify:full": "pnpm verify && pnpm verify:e2e",
+    "verify:e2e": "./scripts/verify-e2e.sh",
+    "doctor": "tsx packages/core/src/scripts/doctor.ts",
+    "clean:temp": "tsx packages/core/src/scripts/doctor.ts --clean-temp",
+    "clean:cache": "rm -rf apps/web/.next/cache"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

@@ -81,7 +81,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
         </Card>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-3 *:min-w-0 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
           label="Content approval rate"
           value={percent(n.approvalRate)}
@@ -116,7 +116,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
         />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid gap-6 *:min-w-0 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Views, leads and revenue</CardTitle>
@@ -160,7 +160,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid gap-6 *:min-w-0 lg:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle>Top content by leads</CardTitle>

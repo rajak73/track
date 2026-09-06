@@ -18,8 +18,22 @@ Build: `pnpm install --frozen-lockfile && pnpm build` (generates the Prisma clie
 Next in standalone mode). The included `Dockerfile` builds one image that runs either process;
 the command decides which, so the worker can never drift from the web code.
 
+`next build` leaves the standalone bundle without its static assets by design, so the web build
+finishes by copying `.next/static` and `public/` into `.next/standalone/apps/web/`
+(`apps/web/scripts/copy-standalone-assets.mjs`). Skip that step and the server still boots and
+answers health checks while 404-ing every stylesheet and client chunk — an unstyled, inert app
+that looks like a CDN problem. Any deployment that builds without running the full `pnpm build`
+must perform the same copy.
+
 Migrations are **not** run by the app at boot. Run `pnpm db:deploy` as an explicit release step,
 before the new version starts.
+
+`MediaAsset.url` is stored as an **absolute** URL, built from `APP_URL` at the moment the asset
+is written. Changing the host — a port, a staging domain, the first production cut-over —
+leaves every previously stored row pointing at the old origin, and that media 404s while the
+files themselves are untouched on disk. Plan a rewrite of `MediaAsset.url` as part of any
+origin change, or move to S3/R2 first so the canonical URL is the bucket's rather than the
+app's. The storage `key` column is authoritative and unaffected.
 
 ## Environment variables
 

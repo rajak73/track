@@ -8,8 +8,7 @@ import { ingestTrends, scoreTrendsForBrand } from "./trends/service";
 import { generateMock } from "@growthos/ai";
 import { resetRouter } from "./context";
 import { resetStorageCache } from "@growthos/integrations";
-import os from "node:os";
-import path from "node:path";
+import { createManagedTempDir } from "@growthos/shared/temp-dirs";
 
 export interface Fixture {
   ownerId: string;
@@ -27,7 +26,8 @@ export interface Fixture {
 
 /** Fresh tenant fixture: org A (owner/editor/viewer) with a beauty brand; org B (outsider) with its own brand. */
 export async function createFixture(opts: { withTrends?: boolean } = {}): Promise<Fixture> {
-  process.env.STORAGE_LOCAL_DIR = path.join(os.tmpdir(), `growthos-itest-${process.pid}`);
+  // One managed scratch dir per worker, removed on exit or interrupt rather than left behind.
+  process.env.STORAGE_LOCAL_DIR = createManagedTempDir("itest", process.pid);
   process.env.APP_URL = "http://localhost:3000";
   process.env.AI_PROVIDER = "mock";
   process.env.JOB_DRIVER = "inline";

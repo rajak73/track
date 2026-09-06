@@ -1,7 +1,9 @@
 import type { Queue } from "bullmq";
 import { prisma, type Job } from "@growthos/db";
-import type { JobType } from "@growthos/shared";
+import { createLogger, type JobType } from "@growthos/shared";
 import { handlers, type JobPayloads } from "./handlers";
+
+const logger = createLogger("jobs");
 
 export type JobDriver = "inline" | "bullmq";
 
@@ -102,10 +104,23 @@ export async function runJobAttempt(jobId: string, attempt: number): Promise<unk
         error: null,
       },
     });
+    // A job that only succeeded on a retry is not the same as one that worked first time: it
+    // spent the wall-clock of every failed attempt. Clearing `error` on success is right for
+    // the row, but the cause has to survive somewhere or slow retries stay invisible.
+    if (attempt > 1)
+      logger.warn("job succeeded after a retry", { jobId, type: job.type, attempts: attempt });
     return result;
   } catch (err) {
     const message = err instanceof Error ? `${err.message}` : String(err);
     const willRetry = attempt < job.maxAttempts;
+    logger.warn("job attempt failed", {
+      jobId,
+      type: job.type,
+      attempt,
+      maxAttempts: job.maxAttempts,
+      willRetry,
+      error: message.slice(0, 500),
+    });
     await prisma.job.update({
       where: { id: jobId },
       data: {

@@ -11,7 +11,9 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "bg-muted text-muted-foreground inline-flex h-9 items-center justify-center rounded-lg p-1",
+      // max-w-full + overflow-x-auto: an inline-flex list sizes to its triggers, so a fourth
+      // tab pushes the whole page sideways on a phone instead of scrolling within itself.
+      "bg-muted text-muted-foreground inline-flex h-9 max-w-full items-center justify-center overflow-x-auto rounded-lg p-1",
       className,
     )}
     {...props}
