@@ -28,7 +28,8 @@ export class FalImageProvider implements ImageProvider {
       }),
       signal: AbortSignal.timeout(60000),
     });
-    if (!res.ok) throw new Error(`fal image failed: ${res.status} ${await res.text()}`);
+    if (!res.ok)
+      throw new Error(`fal image failed: ${res.status} ${(await res.text()).slice(0, 300)}`);
     const data = (await res.json()) as {
       images: { url: string; width: number; height: number; content_type: string }[];
     };
@@ -62,7 +63,8 @@ export class FalVideoProvider implements VideoProvider {
       body: JSON.stringify({ prompt: req.prompt, aspect_ratio: req.aspect }),
       signal: AbortSignal.timeout(300000),
     });
-    if (!res.ok) throw new Error(`fal video failed: ${res.status} ${await res.text()}`);
+    if (!res.ok)
+      throw new Error(`fal video failed: ${res.status} ${(await res.text()).slice(0, 300)}`);
     const data = (await res.json()) as { video: { url: string } };
     const bytes = Buffer.from(await (await fetch(data.video.url)).arrayBuffer());
     return {

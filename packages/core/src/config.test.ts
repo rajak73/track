@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vitest";
+import { validateConfig, assertBootConfig, resolvePaymentMode, resolveModes } from "./config";
+
+const base = {
+  APP_ENV: "development",
+  DATABASE_URL: "postgresql://u:p@localhost:5432/growthos_dev",
+  AUTH_SECRET: "a".repeat(40),
+  APP_URL: "http://localhost:3000",
+} as NodeJS.ProcessEnv;
+
+const prod = {
+  ...base,
+  APP_ENV: "production",
+  APP_URL: "https://app.growthos.in",
+  DATABASE_URL: "postgresql://u:p@db.internal:5432/growthos_prod",
+  DEMO_MODE: "false",
+  STORAGE_DRIVER: "s3",
+  JOB_DRIVER: "bullmq",
+  REDIS_URL: "redis://redis:6379",
+  TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+  ANTHROPIC_API_KEY: "x",
+  OPENAI_API_KEY: "x",
+  FAL_KEY: "x",
+  SARVAM_API_KEY: "x",
+} as NodeJS.ProcessEnv;
+
+describe("§4 configuration validation", () => {
+  it("boots a development environment with no provider keys at all", () => {
+    const r = validateConfig(base);
+    expect(r.ok, r.blockers.join("; ")).toBe(true);
+    expect(r.modes.provider).toBe("MOCK");
+    expect(r.modes.payment).toBe("MOCK");
+    expect(r.modes.storage).toBe("local");
+  });
+
+  it("does not fail boot merely because fal.ai is unconfigured", () => {
+    const r = validateConfig({ ...base, ANTHROPIC_API_KEY: "x" });
+    expect(r.ok).toBe(true);
+    expect(r.checks.find((c) => c.key === "FAL_KEY")!.present).toBe(false);
+    expect(r.blockers.join()).not.toContain("FAL_KEY");
+  });
+
+  it("rejects a placeholder auth secret", () => {
+    const r = validateConfig({ ...base, AUTH_SECRET: "change-me-please-32-bytes-minimum" });
+    expect(r.ok).toBe(false);
+    expect(r.blockers.join()).toMatch(/placeholder/);
+  });
+
+  it("never echoes a secret value in its output", () => {
+    const secret = "super-secret-value-not-to-be-logged";
+    const r = validateConfig({ ...base, AUTH_SECRET: secret, ANTHROPIC_API_KEY: secret });
+    expect(JSON.stringify(r)).not.toContain(secret);
+  });
+
+  it("accepts a fully configured production environment", () => {
+    const r = validateConfig(prod);
+    expect(r.ok, r.blockers.join("; ")).toBe(true);
+  });
+});
+
+describe("§3 forbidden combinations", () => {
+  it("blocks demo mode in production", () => {
+    const r = validateConfig({ ...prod, DEMO_MODE: "true" });
+    expect(r.ok).toBe(false);
+    expect(r.blockers.join()).toMatch(/DEMO_MODE is on/);
+  });
+
+  it("blocks live payments outside production", () => {
+    const r = validateConfig({ ...base, RAZORPAY_KEY_ID: "rzp_live_abc" });
+    expect(r.blockers.join()).toMatch(/LIVE in development/);
+  });
+
+  it("blocks any non-mock payment mode in test", () => {
+    const r = validateConfig({ ...base, APP_ENV: "test", RAZORPAY_KEY_ID: "rzp_test_abc" });
+    expect(r.blockers.join()).toMatch(/PAYMENT_MODE=MOCK/);
+  });
+
+  it("blocks local storage and inline jobs in staging", () => {
+    const r = validateConfig({
+      ...prod,
+      APP_ENV: "staging",
+      STORAGE_DRIVER: "local",
+      JOB_DRIVER: "inline",
+    });
+    expect(r.blockers.join()).toMatch(/Local disk storage/);
+    expect(r.blockers.join()).toMatch(/inline/);
+  });
+
+  it("blocks mocked providers in production unless explicitly acknowledged", () => {
+    const withoutKeys = { ...prod };
+    delete withoutKeys.ANTHROPIC_API_KEY;
+    delete withoutKeys.OPENAI_API_KEY;
+    delete withoutKeys.FAL_KEY;
+    delete withoutKeys.SARVAM_API_KEY;
+    expect(validateConfig(withoutKeys).blockers.join()).toMatch(/AI providers are mocked/);
+    const acknowledged = validateConfig({ ...withoutKeys, ALLOW_MOCK_PROVIDERS: "true" });
+    expect(acknowledged.ok).toBe(true);
+    expect(acknowledged.warnings.join()).toMatch(/visibly degraded|degraded/);
+  });
+
+  it("blocks real customer mode sharing a deployment with demo data", () => {
+    const r = validateConfig({ ...base, REAL_CUSTOMER_MODE: "true", DEMO_MODE: "true" });
+    expect(r.blockers.join()).toMatch(/REAL_CUSTOMER_MODE and DEMO_MODE/);
+  });
+
+  it("requires a webhook secret and object storage once real customers are allowed", () => {
+    const r = validateConfig({ ...base, REAL_CUSTOMER_MODE: "true", DEMO_MODE: "false" });
+    expect(r.blockers.join()).toMatch(/WEBHOOK_SHARED_SECRET/);
+    expect(r.blockers.join()).toMatch(/STORAGE_DRIVER/);
+  });
+
+  it("refuses a production-looking database in development", () => {
+    const r = validateConfig({
+      ...base,
+      DATABASE_URL: "postgresql://u:p@db.growthos.in:5432/growthos_production",
+    });
+    expect(r.blockers.join()).toMatch(/looks like a production database/);
+  });
+
+  it("assertBootConfig throws with every blocker but no secret", () => {
+    expect(() => assertBootConfig({ ...prod, DEMO_MODE: "true" })).toThrow(/DEMO_MODE is on/);
+    expect(() => assertBootConfig(prod)).not.toThrow();
+  });
+});
+
+describe("mode resolution", () => {
+  it("derives the payment mode from the key prefix, and lets PAYMENT_MODE win", () => {
+    expect(resolvePaymentMode({} as NodeJS.ProcessEnv)).toBe("MOCK");
+    expect(resolvePaymentMode({ RAZORPAY_KEY_ID: "rzp_test_x" } as NodeJS.ProcessEnv)).toBe(
+      "SANDBOX",
+    );
+    expect(resolvePaymentMode({ RAZORPAY_KEY_ID: "rzp_live_x" } as NodeJS.ProcessEnv)).toBe("LIVE");
+    expect(
+      resolvePaymentMode({
+        RAZORPAY_KEY_ID: "rzp_live_x",
+        PAYMENT_MODE: "sandbox",
+      } as NodeJS.ProcessEnv),
+    ).toBe("SANDBOX");
+  });
+
+  it("reports MIXED when only some AI providers are real", () => {
+    expect(resolveModes({ ...base, ANTHROPIC_API_KEY: "x" }).provider).toBe("MIXED");
+  });
+});

@@ -13,7 +13,7 @@ const {
   startInlineScheduler,
   SCHEDULES,
 } = await import("@growthos/jobs");
-const { aiStatus } = await import("@growthos/core");
+const { aiStatus, assertBootConfig, describeConfig } = await import("@growthos/core");
 
 const log = (msg: string, extra: Record<string, unknown> = {}) =>
   console.log(
@@ -37,9 +37,12 @@ const logError = (msg: string, extra: Record<string, unknown> = {}) =>
   );
 
 async function main() {
+  // Refuse to start on a forbidden configuration rather than discovering it in production.
+  const config = assertBootConfig();
+  for (const w of config.warnings) log("config warning", { warning: w });
   await prisma.$queryRaw`SELECT 1`;
   const driver = jobDriver();
-  log("worker starting", { driver, ai: aiStatus() });
+  log("worker starting", { driver, ai: aiStatus(), config: describeConfig(config) });
   if (driver === "bullmq") {
     const { Worker } = await import("bullmq");
     const IORedis = (await import("ioredis")).default;

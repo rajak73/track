@@ -17,6 +17,7 @@ export * from "./premium-render";
 export * from "./provider-health";
 export * from "./real-customer-mode";
 export * from "./env-guards";
+export * from "./config";
 export * from "./asset-rights";
 export * from "./trend-curation";
 export * from "./competitors";
