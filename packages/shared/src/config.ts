@@ -5,9 +5,13 @@
  * missing, and which combinations are forbidden. Nothing here ever returns or logs a secret
  * value — only whether it is present and whether it is well-formed.
  */
-import { AppError } from "@growthos/shared";
-import { currentEnvironment, isProductionLike, looksLikeProductionDatabase } from "./env-guards";
-import type { Environment } from "./env-guards";
+import { AppError } from "./errors";
+import {
+  currentEnvironment,
+  isProductionLike,
+  looksLikeProductionDatabase,
+  type Environment,
+} from "./env-guards";
 
 export type ProviderMode = "MOCK" | "REAL" | "MIXED";
 export type PaymentMode = "MOCK" | "SANDBOX" | "LIVE";

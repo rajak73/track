@@ -13,7 +13,8 @@ const {
   startInlineScheduler,
   SCHEDULES,
 } = await import("@growthos/jobs");
-const { aiStatus, assertBootConfig, describeConfig } = await import("@growthos/core");
+const { aiStatus } = await import("@growthos/core");
+const { assertBootConfig, describeConfig } = await import("@growthos/shared");
 
 const log = (msg: string, extra: Record<string, unknown> = {}) =>
   console.log(

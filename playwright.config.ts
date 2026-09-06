@@ -16,7 +16,9 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: "pnpm --filter @growthos/web start",
+        // `next start` sets NODE_ENV=production; APP_ENV states what this actually is,
+        // so the boot-time config guard judges it as a local development server.
+        command: "APP_ENV=development pnpm --filter @growthos/web start",
         url: `${baseURL}/api/health`,
         timeout: 180_000,
         reuseExistingServer: !process.env.CI,

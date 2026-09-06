@@ -30,7 +30,7 @@ import {
   markManualOnboardingStep,
   updatePilotCohort,
 } from "../pilot-ops";
-import { assertSeedAllowed } from "../env-guards";
+import { assertSeedAllowed } from "@growthos/shared";
 import { updateSalonProfile } from "../salon-profile";
 
 const log = (m: string) => console.log(`[seed] ${m}`);

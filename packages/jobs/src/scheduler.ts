@@ -20,6 +20,8 @@ export const SCHEDULES: ScheduleDef[] = [
     payload: {},
     everyMs: 60 * 60_000,
   },
+  // Reclaims render intermediates only; source and approved media are never touched (§8).
+  { name: "media-cleanup", type: "MEDIA_CLEANUP", payload: {}, everyMs: 24 * 60 * 60_000 },
 ];
 
 export async function registerRepeatableJobs() {

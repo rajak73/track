@@ -16,8 +16,34 @@ export * from "./content-cost";
 export * from "./premium-render";
 export * from "./provider-health";
 export * from "./real-customer-mode";
-export * from "./env-guards";
-export * from "./config";
+export * from "./media-lifecycle";
+// Environment and configuration live in @growthos/shared so edge-safe callers (the Next
+// instrumentation hook) can validate config without pulling in Prisma or sharp.
+export {
+  currentEnvironment,
+  isProductionLike,
+  looksLikeProductionDatabase,
+  assertDestructiveAllowed,
+  assertSeedAllowed,
+  auditEnvironment,
+  validateConfig,
+  assertBootConfig,
+  describeConfig,
+  resolveModes,
+  resolvePaymentMode,
+  resolveProviderMode,
+  CONFIG_SPEC,
+  CONFIG_TIERS,
+  type Environment,
+  type EnvironmentAudit,
+  type ConfigReport,
+  type ConfigCheck,
+  type ConfigModes,
+  type ConfigTier,
+  type PaymentMode,
+  type ProviderMode,
+  type PublishingMode,
+} from "@growthos/shared";
 export * from "./asset-rights";
 export * from "./trend-curation";
 export * from "./competitors";

@@ -7,7 +7,7 @@ process.env.JOB_DRIVER = "inline";
 if (!process.env.AI_PROVIDER || process.env.AI_PROVIDER === "auto")
   process.env.AI_PROVIDER = "mock"; // never spend paid credits seeding
 
-const { assertSeedAllowed } = await import("../env-guards");
+const { assertSeedAllowed } = await import("@growthos/shared");
 assertSeedAllowed();
 
 const { seedDemo } = await import("./demo");

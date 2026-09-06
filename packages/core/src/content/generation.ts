@@ -18,7 +18,7 @@ import {
   ValidationError,
   type ContentFormat,
 } from "@growthos/shared";
-import { getRouter, getStorage } from "../context";
+import { getRouter, getStorage, tenantMediaKey } from "../context";
 import { assertCredits, assertPremiumSeconds, consumeCredits } from "../credits";
 import { persistContentCogs } from "../content-cost";
 import { toInput } from "../brand-brain";
@@ -271,7 +271,13 @@ async function renderPreviewFrames(
     assets.push(
       await storeAsset(
         brandId,
-        `brands/${brandId}/content/${contentItemId}/v-${versionId}/preview-${spec.index}.jpg`,
+        tenantMediaKey({
+          organizationId: style.organizationId,
+          brandId,
+          scope: "previews",
+          parts: [contentItemId, versionId],
+          name: `preview-${spec.index}.jpg`,
+        }),
         thumb,
         "image/jpeg",
         "IMAGE",
@@ -366,7 +372,13 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
       finalAssets.push(
         await storeAsset(
           item.brandId,
-          `brands/${item.brandId}/content/${contentItemId}/v-${version.id}/final-${s.index}.png`,
+          tenantMediaKey({
+            organizationId: item.brand.organizationId,
+            brandId: item.brandId,
+            scope: "renders",
+            parts: [contentItemId, version.id],
+            name: `final-${s.index}.png`,
+          }),
           png,
           "image/png",
           "IMAGE",
@@ -391,7 +403,13 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
       finalAssets.push(
         await storeAsset(
           item.brandId,
-          `brands/${item.brandId}/content/${contentItemId}/v-${version.id}/voiceover.${voiceover.ext}`,
+          tenantMediaKey({
+            organizationId: item.brand.organizationId,
+            brandId: item.brandId,
+            scope: "renders",
+            parts: [contentItemId, version.id],
+            name: `voiceover.${voiceover.ext}`,
+          }),
           voiceover.bytes,
           tts.mimeType,
           "AUDIO",
@@ -456,7 +474,13 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
     finalAssets.push(
       await storeAsset(
         item.brandId,
-        `brands/${item.brandId}/content/${contentItemId}/v-${version.id}/cover.png`,
+        tenantMediaKey({
+          organizationId: item.brand.organizationId,
+          brandId: item.brandId,
+          scope: "renders",
+          parts: [contentItemId, version.id],
+          name: "cover.png",
+        }),
         cover,
         "image/png",
         "IMAGE",
@@ -471,7 +495,13 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
     finalAssets.push(
       await storeAsset(
         item.brandId,
-        `brands/${item.brandId}/content/${contentItemId}/v-${version.id}/final.mp4`,
+        tenantMediaKey({
+          organizationId: item.brand.organizationId,
+          brandId: item.brandId,
+          scope: "renders",
+          parts: [contentItemId, version.id],
+          name: "final.mp4",
+        }),
         videoBytes,
         "video/mp4",
         "VIDEO",
