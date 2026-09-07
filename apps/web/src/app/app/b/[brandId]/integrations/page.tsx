@@ -6,14 +6,20 @@ import {
   CreditCard,
   Webhook,
 } from "lucide-react";
-import { listSocialAccounts, authorizeBrand, aiStatus, withMediaUrls } from "@growthos/core";
-import { getWhatsAppProvider, getBillingProvider } from "@growthos/integrations";
+import {
+  listSocialAccounts,
+  authorizeBrand,
+  getProviderHealth,
+  withMediaUrls,
+} from "@growthos/core";
+import { getWhatsAppProvider } from "@growthos/integrations";
 import { prisma } from "@growthos/db";
 import { requireBrand, requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/app/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/app/status-badge";
+import { ProviderStateBadge } from "@/components/app/provider-state";
 import { ConnectAccount, DisconnectAccount, WhatsAppPanel, AssetUploader } from "./actions";
 import { formatDateTime } from "@/lib/format";
 
@@ -44,16 +50,17 @@ export default async function IntegrationsPage({
       .then(withMediaUrls),
   ]);
   const canManage = ["OWNER", "ADMIN"].includes(ctx.role);
-  const ai = aiStatus();
+  // One source of truth for provider reality — the same function the doctor script and the
+  // operator console read, rather than a second hand-maintained list that drifts from it.
+  const providers = getProviderHealth();
   const wa = getWhatsAppProvider().name;
-  const billing = getBillingProvider().name;
   const meta = Boolean(process.env.META_APP_ID);
   const yt = Boolean(process.env.YOUTUBE_CLIENT_ID);
   return (
     <div>
       <PageHeader
-        title="Integrations"
-        description="Everything works in mock mode without credentials. Add keys in .env to switch a provider to live — same interface, same state machine."
+        title="Connections"
+        description="Link the accounts your customers already use. Anything not connected yet still works — GrowthOS prepares the post and you publish it yourself."
       />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -156,33 +163,31 @@ export default async function IntegrationsPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Providers</CardTitle>
-            <CardDescription>Adapter status from environment configuration.</CardDescription>
+            <CardTitle>What GrowthOS can do for you right now</CardTitle>
+            <CardDescription>
+              Each line says what the feature does for your business and whether it is actually
+              switched on. Nothing here is guessed — it reflects what the app is really using.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
-            {[
-              ["LLM", ai.llm, ai.llm !== "mock"],
-              ["Image generation", ai.image, ai.image !== "mock"],
-              ["Video generation", ai.video, ai.video !== "mock"],
-              ["Speech (TTS)", ai.speech, ai.speech !== "mock"],
-              ["Translation", ai.translation, ai.translation !== "mock"],
-              ["Instagram Graph", meta ? "meta" : "mock", meta],
-              ["YouTube Data API", yt ? "google" : "mock", yt],
-              ["WhatsApp", wa, wa === "cloud"],
-              ["Billing", billing.toLowerCase(), billing === "RAZORPAY"],
-              [
-                "Storage",
-                process.env.STORAGE_DRIVER === "s3" ? "s3/r2" : "local",
-                process.env.STORAGE_DRIVER === "s3",
-              ],
-              ["Rendering", "sharp + ffmpeg", true],
-            ].map(([label, name, live]) => (
+          <CardContent className="grid gap-2 text-sm">
+            {providers.map((p) => (
               <div
-                key={label as string}
-                className="flex items-center justify-between rounded-md border px-3 py-2"
+                key={p.key}
+                className="flex items-start justify-between gap-3 rounded-md border px-3 py-2"
               >
-                <span>{label as string}</span>
-                <Badge variant={live ? "success" : "warning"}>{name as string}</Badge>
+                <div className="min-w-0">
+                  <div className="font-medium">{p.label}</div>
+                  <div className="text-muted-foreground text-xs">{p.capability}</div>
+                  <div className="text-muted-foreground mt-1 text-xs">{p.detail}</div>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <ProviderStateBadge state={p.state} />
+                  {p.needsExternalApproval ? (
+                    <span className="text-muted-foreground text-[11px]">
+                      needs platform approval
+                    </span>
+                  ) : null}
+                </div>
               </div>
             ))}
           </CardContent>
