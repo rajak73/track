@@ -48,10 +48,15 @@ export async function createFixture(opts: { withTrends?: boolean } = {}): Promis
       isSuperAdmin: true,
     },
   });
+  // Fixture tenants are demo tenants. The real-customer data gate exempts demo organizations by
+  // design — it exists to stop a REAL business's personal data entering the system before the
+  // legal artefacts are approved, not to stop the test suite running. Tests that exercise the
+  // gate itself create their own non-demo organization.
   const { org } = await createOrganization({
     userId: owner!.id,
     name: "Test Agency",
     type: "AGENCY",
+    isDemo: true,
   });
   await prisma.organizationMember.createMany({
     data: [
@@ -59,7 +64,11 @@ export async function createFixture(opts: { withTrends?: boolean } = {}): Promis
       { organizationId: org.id, userId: viewer!.id, role: "VIEWER" },
     ],
   });
-  const { org: other } = await createOrganization({ userId: outsider!.id, name: "Other Co" });
+  const { org: other } = await createOrganization({
+    userId: outsider!.id,
+    name: "Other Co",
+    isDemo: true,
+  });
   const brand = await createBrand({
     userId: owner!.id,
     organizationId: org.id,

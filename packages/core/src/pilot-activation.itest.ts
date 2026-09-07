@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@growthos/db";
 import { PILOT_TARGETS } from "@growthos/shared";
 import { createFixture, type Fixture } from "./test-helpers";
+import { createOrganization } from "./tenancy";
 import {
   createPilotCohort,
   enrollBrandInPilot,
@@ -39,6 +40,12 @@ import { changePlanDirect } from "./billing";
 import { grantCredits } from "./credits";
 
 let f: Fixture;
+/**
+ * A genuinely non-demo tenant. The shared fixture is a demo tenant, which the real-customer gate
+ * exempts on purpose, so the gate can only be proven against an organization that stands for a
+ * real business.
+ */
+let realOrgId: string;
 let cohortId: string;
 
 beforeAll(async () => {
@@ -454,11 +461,20 @@ describe("BRD §7: curated trends carry real provenance", () => {
 });
 
 describe("BRD §15: real customer data gate", () => {
+  beforeAll(async () => {
+    const { org } = await createOrganization({
+      userId: f.ownerId,
+      name: "Real Salon Pvt Ltd",
+      type: "BRAND",
+    });
+    realOrgId = org.id;
+  });
+
   it("is off by default and blocks non-demo real data", async () => {
     const status = await getRealCustomerModeStatus();
     expect(status.enabled).toBe(false);
     expect(status.note).toMatch(/not legal approval/i);
-    await expect(assertRealCustomerAllowed(f.orgId, "recording a lead")).rejects.toMatchObject({
+    await expect(assertRealCustomerAllowed(realOrgId, "recording a lead")).rejects.toMatchObject({
       code: "REAL_CUSTOMER_MODE_OFF",
     });
   });
@@ -475,7 +491,7 @@ describe("BRD §15: real customer data gate", () => {
     // artefacts too. That path is covered in the §37 suite below.
     await expect(setRealCustomerMode(f.adminId, true)).rejects.toThrow(/approved by counsel/);
     expect((await getRealCustomerModeStatus()).enabled).toBe(false);
-    await expect(assertRealCustomerAllowed(f.orgId, "recording a lead")).rejects.toMatchObject({
+    await expect(assertRealCustomerAllowed(realOrgId, "recording a lead")).rejects.toMatchObject({
       code: "REAL_CUSTOMER_MODE_OFF",
     });
     process.env.REAL_CUSTOMER_MODE = "false";
@@ -633,7 +649,7 @@ describe("BRD §37: counsel controls legal approval, not the operator", () => {
     expect(status.legalArtifacts.every((a) => a.updatedBy === "Test Counsel LLP")).toBe(true);
     await setRealCustomerMode(f.adminId, true);
     expect((await getRealCustomerModeStatus()).enabled).toBe(true);
-    await expect(assertRealCustomerAllowed(f.orgId, "recording a lead")).resolves.toBeUndefined();
+    await expect(assertRealCustomerAllowed(realOrgId, "recording a lead")).resolves.toBeUndefined();
     // Reset for other tests.
     await setRealCustomerMode(f.adminId, false);
     process.env.REAL_CUSTOMER_MODE = "false";

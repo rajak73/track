@@ -280,7 +280,9 @@ export async function assertRealCustomerAllowed(
   const status = await getRealCustomerModeStatus();
   if (status.enabled) return;
   throw new AppError(
-    `Real customer mode is off, so ${action} is blocked for non-demo organizations. An operator must complete the data-handling acknowledgements in Admin first.`,
+    `Real customer onboarding is not enabled yet, so ${action} is blocked for this business. ` +
+      `The demo workspace is unaffected. An operator must complete the privacy and pilot ` +
+      `approvals in Admin before real customer details can be stored.`,
     {
       status: 403,
       code: "REAL_CUSTOMER_MODE_OFF",

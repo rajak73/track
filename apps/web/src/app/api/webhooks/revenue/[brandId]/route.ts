@@ -1,5 +1,11 @@
 import { prisma } from "@growthos/db";
-import { createLead, findLeadByContact, recordConversion, recordRevenue } from "@growthos/core";
+import {
+  createLead,
+  findLeadByContact,
+  recordConversion,
+  recordRevenue,
+  assertRealCustomerAllowed,
+} from "@growthos/core";
 import { verifyWebhookSignature } from "@growthos/integrations";
 import { revenueWebhookSchema, UnauthorizedError } from "@growthos/shared";
 import { enqueueJob } from "@growthos/jobs";
@@ -30,6 +36,9 @@ export const POST = withPublic<{ brandId: string }>(async ({ req, params }) => {
     where: { source_externalId: { source: "REVENUE_WEBHOOK", externalId: body.externalId } },
   });
   if (dup) return ok({ duplicate: true });
+  // A webhook is an unauthenticated public entry point carrying a real person's contact details
+  // and a real payment. The gate must hold here as firmly as it does inside the product (§15).
+  await assertRealCustomerAllowed(brand.organizationId, "ingesting revenue from a webhook");
   let lead = await findLeadByContact(brand.id, { email: body.leadEmail, phone: body.leadPhone });
   if (!lead && (body.leadEmail || body.leadPhone || body.trackingCode))
     lead = (
