@@ -70,10 +70,14 @@ test.describe("studio keeps the editor and the server in step", () => {
     await expect(page.getByTestId("unsaved-changes")).toBeVisible();
 
     await page.getByTestId("regenerate-hook").click();
-    await expect(page.getByText(/new hook generated/i).first()).toBeVisible({ timeout: 120_000 });
 
-    // The typed text became a version of its own before the AI produced the next one, so it is
-    // recoverable from history rather than gone.
+    // The AI replaces the hook on screen...
+    await expect
+      .poll(async () => page.getByTestId("hook-input").inputValue(), { timeout: 120_000 })
+      .not.toBe(typed);
+
+    // ...and the text she had typed became a version of its own first, so it is recoverable
+    // from history rather than silently discarded.
     await page.getByRole("tab", { name: /Versions/ }).click();
     await expect(page.getByText(typed).first()).toBeVisible({ timeout: 60_000 });
   });
