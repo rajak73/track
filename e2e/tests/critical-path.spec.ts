@@ -89,7 +89,10 @@ test.describe.serial("critical path", () => {
     await expect(page.getByText(/Localized to/)).toBeVisible({ timeout: 120_000 });
     await page.getByRole("tab", { name: /Versions/ }).click();
     await expect(page.getByText("v3", { exact: true })).toBeVisible();
+    // Rendering now confirms the real cost first (§18), so the owner sees what she is spending.
     await page.getByTestId("render-final").click();
+    await expect(page.getByTestId("render-estimate")).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId("confirm-render").click();
     await expect(page.getByText("Final creative rendered")).toBeVisible({ timeout: 170_000 });
     await expect(page.getByText(/Final render ready/)).toBeVisible();
     // tracking link for attribution

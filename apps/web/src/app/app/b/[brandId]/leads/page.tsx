@@ -18,6 +18,7 @@ import {
 import { formatDateTime, formatInr, labelize } from "@/lib/format";
 import { LeadActions, LeadStatusSelect, LeadFilters, LeadErasure } from "./actions";
 import { ConversionFlow } from "./conversion-flow";
+import { LeadNextAction } from "./lead-next-action";
 import { verticalLabels } from "@/lib/vertical";
 import { Badge } from "@/components/ui/badge";
 
@@ -104,7 +105,7 @@ export default async function LeadsPage({
                   <TableHead>Status</TableHead>
                   <TableHead>First touch</TableHead>
                   <TableHead>Last touch</TableHead>
-                  <TableHead>Touches</TableHead>
+                  <TableHead>Next step</TableHead>
                   <TableHead className="text-right">Revenue</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead className="w-10" aria-label="Actions" />
@@ -153,8 +154,22 @@ export default async function LeadsPage({
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-xs">
-                      {l.touches.length ? l.touches.map((t) => t.touchType).join(" → ") : "—"}
+                    <TableCell>
+                      <LeadNextAction
+                        brandId={brandId}
+                        leadId={l.id}
+                        leadName={l.name ?? "this customer"}
+                        conversionLabel={labels.conversionSingular}
+                        canManage={canManage}
+                        conversions={l.conversions.map((c) => ({
+                          id: c.id,
+                          occurredAt: c.occurredAt.toISOString(),
+                          paidAmount:
+                            l.revenueEvents
+                              .filter((r) => r.conversionId === c.id)
+                              .reduce((a, r) => a + Number(r.amount), 0) || null,
+                        }))}
+                      />
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatInr(l.revenueEvents.reduce((a, r) => a + Number(r.amount), 0))}
