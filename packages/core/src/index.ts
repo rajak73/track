@@ -7,6 +7,7 @@ export * from "./trends/scoring";
 export * from "./trends/service";
 export * from "./brand-brain";
 export * from "./business-profile";
+export * from "./onboarding";
 export * from "./offerings";
 export * from "./conversions";
 export * from "./salon-profile";
