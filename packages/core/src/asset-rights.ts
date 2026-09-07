@@ -1,3 +1,4 @@
+import { mediaUrl } from "./media-url";
 import { prisma } from "@growthos/db";
 import { NotFoundError, ValidationError } from "@growthos/shared";
 import { authorizeBrand } from "./tenancy";
@@ -99,7 +100,7 @@ export async function getAssetRightsSummary(
     needsReview: blocked.map((a) => ({
       id: a.id,
       label: a.label,
-      url: a.url,
+      url: mediaUrl(a),
       reason: !a.customerConsentConfirmed
         ? "Customer consent not confirmed"
         : "Commercial use not confirmed",

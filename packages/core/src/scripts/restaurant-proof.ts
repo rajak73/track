@@ -82,7 +82,6 @@ for (const [i, name] of ["Biryani close-up", "Kitchen prep", "Interior"].entries
       brandId: brand.id,
       kind: i === 1 ? "VIDEO" : "IMAGE",
       storageKey: `seed/rest-${i}.png`,
-      url: `http://localhost:3000/media/seed/rest-${i}.png`,
       mimeType: i === 1 ? "video/mp4" : "image/png",
       sizeBytes: 4096,
       source: "UPLOAD",

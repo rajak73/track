@@ -1,5 +1,5 @@
 import { prisma } from "@growthos/db";
-import { authorizeBrand, getStorage, tenantMediaKey } from "@growthos/core";
+import { authorizeBrand, getStorage, mediaUrl, tenantMediaKey } from "@growthos/core";
 import { ALLOWED_UPLOAD_MIME, MAX_UPLOAD_BYTES, sniffMime } from "@growthos/integrations";
 import { randomCode, ValidationError } from "@growthos/shared";
 import { ok, withAuth } from "@/lib/api";
@@ -28,12 +28,11 @@ export const POST = withAuth<{ brandId: string }>(async ({ req, user, params }) 
       brandId: params.brandId,
       kind: allowed.kind,
       storageKey: obj.key,
-      url: obj.url,
       mimeType: sniffed,
       sizeBytes: obj.sizeBytes,
       source: "UPLOAD",
       label: file.name.slice(0, 120),
     },
   });
-  return ok({ id: asset.id, url: asset.url, kind: asset.kind }, { status: 201 });
+  return ok({ id: asset.id, url: mediaUrl(asset), kind: asset.kind }, { status: 201 });
 });

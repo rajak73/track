@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Wand2 } from "lucide-react";
-import { listContent, authorizeBrand } from "@growthos/core";
+import { listContent, authorizeBrand, mediaUrl } from "@growthos/core";
 import { prisma } from "@growthos/db";
 import { CONTENT_STATUSES, type ContentStatus } from "@growthos/shared";
 import { requireBrand, requireUser } from "@/lib/session";
@@ -38,9 +38,12 @@ export default async function StudioPage({
   const previewIds = items.flatMap((i) => i.currentVersion?.previewAssetIds.slice(0, 1) ?? []);
   const assets = await prisma.mediaAsset.findMany({
     where: { id: { in: previewIds } },
-    select: { id: true, url: true },
+    select: { id: true, storageKey: true },
   });
-  const urlOf = (id?: string) => assets.find((a) => a.id === id)?.url;
+  const urlOf = (id?: string) => {
+    const a = assets.find((x) => x.id === id);
+    return a ? mediaUrl(a) : undefined;
+  };
   return (
     <div>
       <PageHeader

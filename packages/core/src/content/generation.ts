@@ -70,8 +70,8 @@ async function storeAsset(
     data: {
       brandId,
       kind,
+      // storageKey only: the URL is derived at read time so changing origin cannot orphan the row.
       storageKey: obj.key,
-      url: obj.url,
       mimeType,
       sizeBytes: obj.sizeBytes,
       source: "RENDERED",

@@ -270,7 +270,6 @@ describe("BRD §10/§11: attribution and revenue are vertical-agnostic", () => {
           brandId,
           kind: "VIDEO",
           storageKey: `k/${s.vertical}.mp4`,
-          url: `http://localhost:3000/media/k/${s.vertical}.mp4`,
           mimeType: "video/mp4",
           sizeBytes: 2048,
           durationSec: 25,

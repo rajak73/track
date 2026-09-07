@@ -17,6 +17,7 @@ export * from "./premium-render";
 export * from "./provider-health";
 export * from "./real-customer-mode";
 export * from "./media-lifecycle";
+export * from "./media-url";
 export * from "./spend-guard";
 export * from "./alerts";
 export * from "./data-rights";

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { promises as fs } from "node:fs";
+import fsSync, { promises as fs } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -7,17 +7,26 @@ import { registerManagedTempDir } from "@growthos/shared/temp-dirs";
 
 let resolved: string | null | undefined;
 
-/** FFMPEG_PATH → ffmpeg-static → system ffmpeg. Returns null when unavailable. */
+/**
+ * FFMPEG_PATH → ffmpeg-static → system ffmpeg. Returns null when unavailable.
+ *
+ * The existence check on the ffmpeg-static path is load-bearing, not defensive noise. Next's
+ * standalone output traces the package's JavaScript but not its 45 MB binary blob, so in a
+ * deployed bundle `require("ffmpeg-static")` happily returns a path to a file that is not there.
+ * Without this check we commit to that path and never fall back, and every render fails with
+ * "ffmpeg is not available" on exactly the artefact production runs.
+ */
 export function resolveFfmpeg(): string | null {
   if (resolved !== undefined) return resolved;
   if (process.env.FFMPEG_PATH) return (resolved = process.env.FFMPEG_PATH);
   try {
     const require = createRequire(import.meta.url);
     const p = require("ffmpeg-static") as string | null;
-    if (p) return (resolved = p);
+    if (p && fsSync.existsSync(p)) return (resolved = p);
   } catch {
     /* not installed */
   }
+  // Whatever is on PATH. `ffmpegAvailable()` probes it before anything depends on it.
   resolved = "ffmpeg";
   return resolved;
 }

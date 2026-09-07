@@ -20,11 +20,16 @@ pnpm doctor
 
 echo
 echo "== 2. production build =="
-if [ ! -d apps/web/.next ] || [ ! -f apps/web/.next/BUILD_ID ]; then
-  echo "no production build found — building"
+# Playwright boots the STANDALONE server, so gate on that bundle — not on .next/BUILD_ID, which
+# exists for a `next start` build too. The static tree must be there as well: without it the
+# server boots, answers health checks, and 404s every chunk, which reads as twenty broken tests.
+STANDALONE=apps/web/.next/standalone/apps/web/server.js
+STATIC=apps/web/.next/standalone/apps/web/.next/static
+if [ ! -f "$STANDALONE" ] || [ ! -d "$STATIC" ]; then
+  echo "no complete standalone bundle — building"
   pnpm build
 else
-  echo "using existing build (BUILD_ID $(cat apps/web/.next/BUILD_ID))"
+  echo "using existing standalone bundle (BUILD_ID $(cat apps/web/.next/BUILD_ID))"
 fi
 
 echo
