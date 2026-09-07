@@ -22,6 +22,7 @@ row) and in the UI (provenance badges, simulated-data banners).
 | Capability | Class today | With credentials | Where enforced |
 |---|---|---|---|
 | Indian trend feed | `SYNTHETIC` — 24 seeded demo trends. Plausible Indian formats with **fictional** creators and metrics; they were never observed on any platform | `REAL` via YouTube Data API (`YOUTUBE_API_KEY`) | `Trend.sourceClass`; trend cards show a provenance badge and detection time |
+| Password reset email | `NOT_CONFIGURED` — no transactional email provider. Links are shown on screen in development; in production nothing is sent and the user is told so | `LIVE` with `RESEND_API_KEY` / `SMTP_URL` / `POSTMARK_API_KEY` | `getProviderHealth()` key `email`; visible on Connections and in `pnpm doctor` |
 | Manual trend curation | `CURATED` | unchanged | `curateTrend()` requires source URL + curator + written reason |
 
 > The seeded trend baseline used to be labelled `CURATED`, which the provenance model defines as
