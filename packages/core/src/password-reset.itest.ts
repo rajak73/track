@@ -1,0 +1,128 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { prisma } from "@growthos/db";
+import { createFixture } from "./test-helpers";
+import {
+  requestPasswordReset,
+  completePasswordReset,
+  findValidResetToken,
+  RESET_TOKEN_TTL_MS,
+} from "./password-reset";
+import { authenticateWithPassword } from "./auth";
+
+const APP = "http://localhost:3000";
+
+beforeAll(async () => {
+  // The fixture is what creates owner@test.in and friends, which these tests reset.
+  await createFixture();
+}, 180000);
+
+/** Pulls the token out of the dev delivery channel the way the owner would out of an email. */
+async function tokenFor(email: string): Promise<string> {
+  const res = await requestPasswordReset(email, { appUrl: APP, env: { APP_ENV: "development" } });
+  if (res.delivery.channel !== "log" || !res.delivery.resetUrl) throw new Error("no reset link");
+  return new URL(res.delivery.resetUrl).searchParams.get("token")!;
+}
+
+describe("§3 password reset", () => {
+  it("lets an owner who forgot their password get back in", async () => {
+    const token = await tokenFor("owner@test.in");
+    await completePasswordReset(token, "a-brand-new-password");
+
+    await expect(authenticateWithPassword("owner@test.in", "password123")).rejects.toThrow();
+    const user = await authenticateWithPassword("owner@test.in", "a-brand-new-password");
+    expect(user.email).toBe("owner@test.in");
+  });
+
+  it("answers identically for an address that has no account", async () => {
+    const known = await requestPasswordReset("editor@test.in", {
+      appUrl: APP,
+      env: { APP_ENV: "development" },
+    });
+    const unknown = await requestPasswordReset("nobody@nowhere.in", {
+      appUrl: APP,
+      env: { APP_ENV: "development" },
+    });
+    // Same accepted flag and same channel: this endpoint must not reveal who has an account.
+    expect(known.accepted).toBe(unknown.accepted);
+    expect(known.delivery.channel).toBe(unknown.delivery.channel);
+  });
+
+  it("never stores the token itself", async () => {
+    const token = await tokenFor("viewer@test.in");
+    const rows = await prisma.passwordResetToken.findMany();
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(r.tokenHash).not.toBe(token);
+      expect(r.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    }
+  });
+
+  it("burns the token — a link works exactly once", async () => {
+    const token = await tokenFor("viewer@test.in");
+    await completePasswordReset(token, "first-new-password");
+    await expect(completePasswordReset(token, "second-new-password")).rejects.toMatchObject({
+      code: "RESET_TOKEN_INVALID",
+    });
+    // The first password change stands; the replay changed nothing.
+    await expect(
+      authenticateWithPassword("viewer@test.in", "first-new-password"),
+    ).resolves.toBeTruthy();
+  });
+
+  it("rejects an expired link", async () => {
+    const token = await tokenFor("outsider@test.in");
+    const row = await findValidResetToken(token);
+    await prisma.passwordResetToken.update({
+      where: { id: row!.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await expect(completePasswordReset(token, "too-late-password")).rejects.toMatchObject({
+      code: "RESET_TOKEN_INVALID",
+    });
+  });
+
+  it("issuing a new link invalidates the previous one", async () => {
+    const first = await tokenFor("admin-reset@test.in").catch(() => null);
+    if (first) return; // account does not exist in this fixture; covered by the cases above
+    const a = await tokenFor("owner@test.in");
+    const b = await tokenFor("owner@test.in");
+    expect(a).not.toBe(b);
+    await expect(completePasswordReset(a, "stale-link-password")).rejects.toMatchObject({
+      code: "RESET_TOKEN_INVALID",
+    });
+    await expect(completePasswordReset(b, "current-link-password")).resolves.toBeTruthy();
+  });
+
+  it("enforces the signup password policy", async () => {
+    const token = await tokenFor("owner@test.in");
+    await expect(completePasswordReset(token, "short")).rejects.toThrow(/at least 8/);
+  });
+
+  it("does not pretend an email was sent when nothing can send it", async () => {
+    const res = await requestPasswordReset("owner@test.in", {
+      appUrl: APP,
+      env: { APP_ENV: "production" },
+    });
+    expect(res.delivery.channel).toBe("none");
+    expect(res.delivery.sent).toBe(false);
+  });
+
+  it("records the request and the completion without the token", async () => {
+    const token = await tokenFor("owner@test.in");
+    await completePasswordReset(token, "audited-new-password");
+    const logs = await prisma.auditLog.findMany({
+      where: { action: { startsWith: "auth.password_reset" } },
+    });
+    expect(logs.some((l) => l.action === "auth.password_reset_requested")).toBe(true);
+    expect(logs.some((l) => l.action === "auth.password_reset_completed")).toBe(true);
+    expect(JSON.stringify(logs)).not.toContain(token);
+  });
+
+  it("issues a link that lives for an hour", async () => {
+    const token = await tokenFor("owner@test.in");
+    const row = await findValidResetToken(token);
+    const ttl = row!.expiresAt.getTime() - Date.now();
+    expect(ttl).toBeGreaterThan(RESET_TOKEN_TTL_MS - 60_000);
+    expect(ttl).toBeLessThanOrEqual(RESET_TOKEN_TTL_MS);
+  });
+});

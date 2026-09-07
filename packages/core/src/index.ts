@@ -1,6 +1,7 @@
 export * from "./context";
 export * from "./tenancy";
 export * from "./auth";
+export * from "./password-reset";
 export * from "./credits";
 export * from "./trends/scoring";
 export * from "./trends/service";

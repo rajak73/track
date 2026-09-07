@@ -45,6 +45,13 @@ export interface ProviderHealth {
   needsExternalApproval: boolean;
 }
 
+/** Any one transactional email provider is enough. */
+function emailConfigured(env: NodeJS.ProcessEnv): boolean {
+  return (
+    envSet("RESEND_API_KEY", env) || envSet("SMTP_URL", env) || envSet("POSTMARK_API_KEY", env)
+  );
+}
+
 function envSet(key: string, env: NodeJS.ProcessEnv): boolean {
   const v = env[key];
   return typeof v === "string" && v.trim().length > 0;
@@ -211,6 +218,21 @@ export function getProviderHealth(env: NodeJS.ProcessEnv = process.env): Provide
           ? "Object storage configured."
           : "Local disk. Media does not survive a container restart and will not scale past one instance.",
       requires: ["STORAGE_DRIVER", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"],
+      needsExternalApproval: false,
+    },
+    {
+      key: "email",
+      label: "Email delivery",
+      capability: "Password reset links and account emails",
+      // Without this, an owner who forgets their password cannot recover the account on their
+      // own. The product refuses to claim an email was sent when nothing can send it, so the
+      // limitation has to be visible here rather than discovered at the worst moment.
+      state: emailConfigured(env) ? "LIVE" : "NOT_CONFIGURED",
+      activeProvider: emailConfigured(env) ? "transactional-email" : "none",
+      detail: emailConfigured(env)
+        ? "Password reset links are emailed to the customer."
+        : "No email provider. Reset links are shown on screen in development; in production nothing is sent and an operator must reset the password.",
+      requires: ["RESEND_API_KEY", "SMTP_URL", "POSTMARK_API_KEY"],
       needsExternalApproval: false,
     },
   ];
