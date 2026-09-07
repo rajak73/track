@@ -132,6 +132,18 @@ export interface ContentView {
   templates: { key: string; name: string; description: string; credits: number }[];
 }
 
+/** The editable fields of a version, in the shape the form holds them. */
+function formFrom(v: ContentView["currentVersion"]) {
+  return {
+    hook: v?.hook ?? "",
+    caption: v?.caption ?? "",
+    cta: v?.cta ?? "",
+    hashtags: (v?.hashtags ?? []).join(" "),
+    script: (v?.script ?? []) as Scene[],
+    templateKey: v?.templateKey ?? "",
+  };
+}
+
 export function ContentEditor({
   brandId,
   item,
@@ -151,14 +163,23 @@ export function ContentEditor({
 }) {
   const router = useRouter();
   const v = item.currentVersion;
-  const [form, setForm] = useState({
-    hook: v?.hook ?? "",
-    caption: v?.caption ?? "",
-    cta: v?.cta ?? "",
-    hashtags: (v?.hashtags ?? []).join(" "),
-    script: (v?.script ?? []) as Scene[],
-    templateKey: v?.templateKey ?? "",
-  });
+  const [form, setForm] = useState(() => formFrom(v));
+
+  /**
+   * Re-sync the editor when the server produces a new version.
+   *
+   * `useState` snapshots the version once. Regenerate and Localize create a NEW version on the
+   * server and `router.refresh()` re-renders with it — but the form kept the old text, so the
+   * owner pressed the AI button, saw a success toast, and watched nothing change. Worse, `dirty`
+   * then compared her stale text against the new version, so the next Save wrote the old hook
+   * straight over the AI's. This is React's documented "adjust state when a prop changes"
+   * pattern: it re-renders immediately, before anything is painted.
+   */
+  const [syncedVersionId, setSyncedVersionId] = useState(v?.id ?? null);
+  if (v && v.id !== syncedVersionId) {
+    setSyncedVersionId(v.id);
+    setForm(formFrom(v));
+  }
   const [busy, setBusy] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [localizeOpen, setLocalizeOpen] = useState(false);
@@ -181,6 +202,40 @@ export function ContentEditor({
   const finalImages = finals.filter((a) => a.kind === "IMAGE" && a.metadata?.role !== "cover");
   const isVideo = CONTENT_FORMAT_META[item.format]?.isVideo;
   const locked = item.status === "PUBLISHED" || item.status === "PUBLISHING";
+
+  /**
+   * Runs an AI action that will replace the creative with a new version.
+   *
+   * Regenerating builds from what is SAVED, so unsaved edits would simply vanish. Rather than
+   * discard them silently — or block the owner behind a dialog she has to interpret — anything
+   * she has typed is committed as a version first, so nothing is ever lost.
+   */
+  async function runReplacing(key: string, fn: () => Promise<void>, success?: string) {
+    const hadUnsaved = dirty;
+    await run(
+      key,
+      async () => {
+        if (hadUnsaved) await saveVersion();
+        await fn();
+      },
+      hadUnsaved && success ? `${success} — your unsaved edits were saved first` : success,
+    );
+  }
+
+  /** Commits the form as a new version. Shared by the Save button and by runReplacing. */
+  async function saveVersion() {
+    await api(`/api/brands/${brandId}/content/${item.id}/version`, {
+      method: "PATCH",
+      json: {
+        hook: form.hook,
+        caption: form.caption,
+        cta: form.cta,
+        hashtags: form.hashtags.split(/\s+/).filter(Boolean),
+        script: form.script,
+        templateKey: form.templateKey || undefined,
+      },
+    });
+  }
 
   async function run(key: string, fn: () => Promise<void>, success?: string) {
     setBusy(key);
@@ -223,6 +278,16 @@ export function ContentEditor({
             {v ? (
               <Badge variant="muted">
                 v{v.version} · {v.stage}
+              </Badge>
+            ) : null}
+            {/* Whether the owner's typing is safe is not something she should have to infer. */}
+            {dirty ? (
+              <Badge variant="warning" data-testid="unsaved-changes">
+                Unsaved changes
+              </Badge>
+            ) : v ? (
+              <Badge variant="success" data-testid="all-saved">
+                Saved
               </Badge>
             ) : null}
             <span className="text-xs">{item.generationCredits} credits used</span>
@@ -322,8 +387,10 @@ export function ContentEditor({
                           variant="outline"
                           size="icon"
                           title="Regenerate hook"
+                          aria-label="Regenerate hook"
+                          data-testid="regenerate-hook"
                           onClick={() =>
-                            run(
+                            runReplacing(
                               "hook",
                               async () => {
                                 await post("/regenerate", { part: "hook" });
@@ -352,8 +419,10 @@ export function ContentEditor({
                           variant="outline"
                           size="icon"
                           title="Regenerate caption"
+                          aria-label="Regenerate caption"
+                          data-testid="regenerate-caption"
                           onClick={() =>
-                            run(
+                            runReplacing(
                               "caption",
                               async () => {
                                 await post("/regenerate", { part: "caption" });
@@ -425,25 +494,7 @@ export function ContentEditor({
                   {canEdit && !locked ? (
                     <div className="flex flex-wrap items-center gap-2">
                       <Button
-                        onClick={() =>
-                          run(
-                            "save",
-                            async () => {
-                              await api(`/api/brands/${brandId}/content/${item.id}/version`, {
-                                method: "PATCH",
-                                json: {
-                                  hook: form.hook,
-                                  caption: form.caption,
-                                  cta: form.cta,
-                                  hashtags: form.hashtags.split(/\s+/).filter(Boolean),
-                                  script: form.script,
-                                  templateKey: form.templateKey || undefined,
-                                },
-                              });
-                            },
-                            "Saved as a new version",
-                          )
-                        }
+                        onClick={() => run("save", saveVersion, "Saved as a new version")}
                         disabled={!dirty}
                         loading={busy === "save"}
                         data-testid="save-version"
@@ -456,7 +507,7 @@ export function ContentEditor({
                       <Button
                         variant="outline"
                         onClick={() =>
-                          run(
+                          runReplacing(
                             "all",
                             async () => {
                               await post("/regenerate", { part: "all" });
@@ -590,7 +641,7 @@ export function ContentEditor({
                         variant="outline"
                         size="sm"
                         onClick={() =>
-                          run(
+                          runReplacing(
                             "script",
                             async () => {
                               await post("/regenerate", { part: "script" });
@@ -1071,7 +1122,7 @@ export function ContentEditor({
             current={v?.language ?? "en"}
             onSubmit={(language, region) => {
               setLocalizeOpen(false);
-              void run(
+              void runReplacing(
                 "loc",
                 async () => {
                   await runJob("/localize", { language, region: region || undefined });
