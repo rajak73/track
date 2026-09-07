@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -105,6 +105,59 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  /**
+   * Makes the mobile drawer behave like the modal it looks like (§35).
+   *
+   * It used to be a plain div: Escape did nothing, focus stayed on the page behind the overlay,
+   * and a keyboard or switch-control user could tab straight into content hidden behind a black
+   * scrim with no way back. The pilot user is described as phone-first, which is exactly where
+   * this matters.
+   */
+  useEffect(() => {
+    if (!open) return;
+    const drawer = drawerRef.current;
+    const opener = menuButtonRef.current;
+    const focusable = () =>
+      Array.from(
+        drawer?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((el) => el.offsetParent !== null);
+
+    focusable()[0]?.focus();
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = focusable();
+      if (!items.length) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement;
+      // Wrap at both ends so focus can never escape into the hidden page behind the drawer.
+      if (e.shiftKey && (active === first || !drawer?.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      // Send focus back where it came from, not to the top of the document.
+      opener?.focus();
+    };
+  }, [open]);
   const brandMatch = pathname.match(/^\/app\/b\/([^/]+)/);
   const activeBrand = brandMatch ? brands.find((b) => b.id === brandMatch[1]) : undefined;
   const base = activeBrand ? `/app/b/${activeBrand.id}` : null;
@@ -276,11 +329,28 @@ export function AppShell({
 
       {open ? (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <aside className="bg-sidebar absolute inset-y-0 left-0 flex w-72 flex-col shadow-xl">
+          <div
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            data-testid="mobile-nav"
+            className="bg-sidebar absolute inset-y-0 left-0 flex w-72 flex-col shadow-xl"
+          >
             <div className="flex items-center justify-between px-4 py-3">
               <span className="font-semibold">GrowthOS</span>
-              <Button variant="ghost" size="icon-sm" onClick={() => setOpen(false)}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setOpen(false)}
+                aria-label="Close menu"
+                data-testid="close-mobile-nav"
+              >
                 <X />
               </Button>
             </div>
@@ -296,8 +366,11 @@ export function AppShell({
             variant="ghost"
             size="icon-sm"
             className="lg:hidden"
+            ref={menuButtonRef}
             onClick={() => setOpen(true)}
             aria-label="Open menu"
+            aria-expanded={open}
+            data-testid="open-mobile-nav"
           >
             <Menu />
           </Button>

@@ -1,4 +1,9 @@
 {
   "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // page.evaluate() callbacks are serialised into the browser, so their bodies are DOM code
+    // even though the file around them runs in Node.
+    "lib": ["ES2022", "DOM"]
+  },
   "include": ["**/*.ts"]
 }

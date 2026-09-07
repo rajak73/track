@@ -189,9 +189,10 @@ export function ConversionFlow({
         {step === "BOOK" ? (
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label>{labels.conversionSingular} reference</Label>
+              <Label htmlFor="cf-reference">{labels.conversionSingular} reference</Label>
               <div className="flex gap-2">
                 <Input
+                  id="cf-reference"
                   value={f.reference}
                   onChange={(e) => setF({ ...f, reference: e.target.value })}
                   placeholder="GOS-7K4M"
@@ -224,8 +225,9 @@ export function ConversionFlow({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Customer name</Label>
+              <Label htmlFor="cf-customer-name">Customer name</Label>
               <Input
+                id="cf-customer-name"
                 value={f.customerName}
                 onChange={(e) => setF({ ...f, customerName: e.target.value })}
                 className="h-11"
@@ -234,8 +236,9 @@ export function ConversionFlow({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Phone</Label>
+                <Label htmlFor="cf-phone">Phone</Label>
                 <Input
+                  id="cf-phone"
                   value={f.phone}
                   onChange={(e) => setF({ ...f, phone: e.target.value })}
                   className="h-11"
@@ -244,8 +247,9 @@ export function ConversionFlow({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>{labels.conversionSingular} date</Label>
+                <Label htmlFor="cf-date">{labels.conversionSingular} date</Label>
                 <Input
+                  id="cf-date"
                   type="date"
                   value={f.scheduledFor}
                   onChange={(e) => setF({ ...f, scheduledFor: e.target.value })}
@@ -254,9 +258,10 @@ export function ConversionFlow({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>{labels.offeringSingular}</Label>
+              <Label htmlFor="cf-offering">{labels.offeringSingular}</Label>
               {offerings.length ? (
                 <Select
+                  id="cf-offering"
                   value={f.offeringName}
                   onChange={(e) => pickOffering(e.target.value)}
                   className="h-11"
@@ -270,6 +275,8 @@ export function ConversionFlow({
                 </Select>
               ) : (
                 <Input
+                  // Shares the label's id with the Select above: only one of the two ever renders.
+                  id="cf-offering"
                   value={f.offeringName}
                   onChange={(e) => setF({ ...f, offeringName: e.target.value })}
                   className="h-11"
@@ -279,8 +286,9 @@ export function ConversionFlow({
               )}
             </div>
             <div className="space-y-1.5">
-              <Label>Expected value (₹)</Label>
+              <Label htmlFor="cf-amount">Expected value (₹)</Label>
               <Input
+                id="cf-amount"
                 type="number"
                 min={0}
                 inputMode="numeric"
@@ -291,8 +299,9 @@ export function ConversionFlow({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Notes</Label>
+              <Label htmlFor="cf-notes">Notes</Label>
               <Textarea
+                id="cf-notes"
                 rows={2}
                 value={f.notes}
                 onChange={(e) => setF({ ...f, notes: e.target.value })}
@@ -330,8 +339,9 @@ export function ConversionFlow({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Amount collected (₹)</Label>
+              <Label htmlFor="cf-paid-amount">Amount collected (₹)</Label>
               <Input
+                id="cf-paid-amount"
                 type="number"
                 min={0}
                 inputMode="numeric"
@@ -342,12 +352,23 @@ export function ConversionFlow({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Payment method</Label>
-              <div className="grid grid-cols-3 gap-2">
+              {/* A group of buttons, so it needs radio semantics: without aria-checked the only
+                  signal that a method is selected is its colour, which a screen reader cannot
+                  read and a colour-blind user may not see. */}
+              <span id="cf-method-label" className="text-sm font-medium">
+                Payment method
+              </span>
+              <div
+                role="radiogroup"
+                aria-labelledby="cf-method-label"
+                className="grid grid-cols-3 gap-2"
+              >
                 {PAYMENT_METHODS.map((m) => (
                   <button
                     key={m}
                     type="button"
+                    role="radio"
+                    aria-checked={f.paymentMethod === m}
                     onClick={() => setF({ ...f, paymentMethod: m })}
                     className={cn(
                       "h-11 rounded-lg border text-sm font-medium",
@@ -363,8 +384,9 @@ export function ConversionFlow({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Payment reference (optional)</Label>
+              <Label htmlFor="cf-payment-ref">Payment reference (optional)</Label>
               <Input
+                id="cf-payment-ref"
                 value={f.paymentReference}
                 onChange={(e) => setF({ ...f, paymentReference: e.target.value })}
                 className="h-11"
