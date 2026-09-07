@@ -1,0 +1,105 @@
+name: Release
+
+# Continuous delivery as far as it can honestly go today: every green commit on main becomes a
+# runnable, versioned container image in GHCR. There is no hosting account yet, so nothing is
+# deployed automatically — see docs/STAGING_SETUP.md for what a host has to do with the image.
+#
+# The image is the same one for both processes; the command decides which (web or worker), so the
+# worker can never drift from the code the web app is running.
+
+on:
+  # Gated on CI, not merely running alongside it: an image nobody has tested is worse than no
+  # image, because it looks deployable.
+  workflow_run:
+    workflows: ["CI"]
+    branches: [main]
+    types: [completed]
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  image:
+    name: build and publish image
+    runs-on: ubuntu-latest
+    # A tag or a manual run is a deliberate act; a main build only publishes if CI went green.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # For a workflow_run trigger the default ref is the branch tip, which may already have
+          # moved past the commit CI actually vetted. Build exactly what passed.
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
+
+      - name: Record the commit being published
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Sign in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Work out tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=long,value=${{ steps.commit.outputs.sha }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: What was published
+        run: |
+          echo "### Image published" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.meta.outputs.tags }}" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo ""
+            echo "Run the web process:"
+            echo '```'
+            echo "docker run -p 3000:3000 --env-file .env.staging \\"
+            echo "  ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ steps.commit.outputs.sha }}"
+            echo '```'
+            echo ""
+            echo "Run the worker from the same image:"
+            echo '```'
+            echo "docker run --env-file .env.staging \\"
+            echo "  ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ steps.commit.outputs.sha }} \\"
+            echo "  pnpm --filter @growthos/worker start"
+            echo '```'
+            echo ""
+            echo "APP_ENV must be set explicitly — the image deliberately does not default it,"
+            echo "so a staging container can never be mistaken for production by the boot guard."
+            echo "Migrations are a separate release step: pnpm db:deploy."
+          } >> "$GITHUB_STEP_SUMMARY"
