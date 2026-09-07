@@ -13,7 +13,8 @@ test.describe.serial("critical path", () => {
   test("demo login lands on a brand dashboard", async ({ page }) => {
     const id = await demoLogin(page);
     await waitForHeading(page, /Aura Botanicals|Glow|Spice|BoltCharge/);
-    await expect(page.getByText("Content approval rate")).toBeVisible();
+    // The dashboard now leads with what the content earned, not with workflow ratios.
+    await expect(page.getByText(/Revenue from content/i)).toBeVisible();
     expect(id).toBeTruthy();
   });
 
@@ -157,7 +158,8 @@ test.describe.serial("critical path", () => {
     await expect(page.getByText("Leads per post")).toBeVisible();
     await expect(page.locator("text=₹2,499").first()).toBeVisible();
     await page.goto(`/app/b/${brandId}`);
-    await expect(page.getByText("Revenue / published post")).toBeVisible();
+    // Renamed for the owner: "Revenue per reel", not "Revenue / published post".
+    await expect(page.getByText(/Revenue per reel/i)).toBeVisible();
   });
 
   test("billing: mock checkout grants credits; team & admin pages load", async ({ page }) => {

@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Brain,
   CheckCircle2,
-  Coins,
   Eye,
   IndianRupee,
   Sparkles,
@@ -11,7 +10,7 @@ import {
   Zap,
 } from "lucide-react";
 import { prisma } from "@growthos/db";
-import { getBrandDashboard, authorizeBrand } from "@growthos/core";
+import { getBrandDashboard, authorizeBrand, getNextBestActions } from "@growthos/core";
 import { requireBrand, requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/app/page-header";
 import { StatCard } from "@/components/app/stat-card";
@@ -40,6 +39,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
     }),
     prisma.contentItem.count({ where: { brandId, status: "NEEDS_APPROVAL" } }),
   ]);
+  const attention = await getNextBestActions(user.id, brandId);
   const c = dash.counts;
   const n = dash.northStar;
   const base = `/app/b/${brandId}`;
@@ -49,7 +49,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
       <PageHeader
         eyebrow={`${labelize(ctx.brand.industry)} · ${ctx.brand.city ?? "India"}`}
         title={ctx.brand.name}
-        description="Last 30 days. North-star metrics first; vanity metrics second."
+        description="What needs you today, and what your content earned over the last 30 days."
         actions={
           <Button asChild>
             <Link href={`${base}/opportunities`}>
@@ -58,6 +58,45 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
           </Button>
         }
       />
+
+      {/* §10. One thing that needs her, stated as an instruction — before any metric. */}
+      {attention.primary ? (
+        <Card className="border-primary/40 bg-primary/5 mb-6" data-testid="next-best-action">
+          <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center">
+            <div className="flex-1">
+              <div className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+                Needs you now
+              </div>
+              <div className="mt-1 text-lg font-semibold">{attention.primary.title}</div>
+              <div className="text-muted-foreground mt-1 text-sm">{attention.primary.detail}</div>
+            </div>
+            <Button asChild size="lg" className="shrink-0">
+              <Link href={attention.primary.href} data-testid="next-best-action-cta">
+                {attention.primary.cta} <ArrowRight />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="mb-6" data-testid="all-caught-up">
+          <CardContent className="p-5">
+            <div className="text-lg font-semibold">You&apos;re up to date</div>
+            <div className="text-muted-foreground mt-1 text-sm">
+              Nothing needs you right now. New content ideas arrive as trends appear.
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {attention.others.length ? (
+        <div className="mb-6 flex flex-wrap gap-2" data-testid="other-actions">
+          {attention.others.map((a) => (
+            <Button key={a.key} asChild size="sm" variant="outline">
+              <Link href={a.href}>{a.title}</Link>
+            </Button>
+          ))}
+        </div>
+      ) : null}
 
       {completeness < 60 ? (
         <Card className="mb-6 border-amber-300/60 bg-amber-50/60 dark:bg-amber-900/10">
@@ -81,38 +120,53 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
         </Card>
       ) : null}
 
-      <div className="grid gap-3 *:min-w-0 sm:grid-cols-2 xl:grid-cols-5">
+      {/* §11. Business outcomes lead: money, then customers, then reach. The efficiency ratios
+          this row used to open with answer a growth team's questions, not an owner's. */}
+      <div className="grid gap-3 *:min-w-0 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Content approval rate"
-          value={percent(n.approvalRate)}
-          hint={`${c.approved} approved of ${c.decided} decided`}
+          label="Revenue from content"
+          value={formatInr(c.attributedRevenue, { compact: true })}
+          hint={`of ${formatInr(c.revenue, { compact: true })} recorded · last-touch`}
+          icon={<IndianRupee />}
+          tone="success"
+        />
+        <StatCard
+          label="Customers won"
+          value={formatNumber(c.conversions)}
+          hint={`${c.qualifiedLeads} qualified of ${c.leads} enquiries`}
           icon={<CheckCircle2 />}
-        />
-        <StatCard
-          label="Approved → published"
-          value={percent(n.approvedToPublishedRate)}
-          hint={`${c.published} published`}
-          icon={<Zap />}
-        />
-        <StatCard
-          label="Leads / published post"
-          value={n.leadsPerPublished.toFixed(2)}
-          hint={`${c.leads} leads · ${c.qualifiedLeads} qualified`}
-          icon={<UsersRound />}
           tone="primary"
         />
         <StatCard
-          label="Revenue / published post"
+          label="Enquiries"
+          value={formatNumber(c.leads)}
+          hint={`${c.whatsappClicks} WhatsApp clicks · ${c.linkClicks} link clicks`}
+          icon={<UsersRound />}
+        />
+        <StatCard
+          label="Reels published"
+          value={formatNumber(c.published)}
+          hint={`${formatNumber(c.views)} views`}
+          icon={<Zap />}
+        />
+      </div>
+
+      {/* Efficiency ratios still matter, but they are a second read, not the headline. */}
+      <div className="mt-3 grid gap-3 *:min-w-0 sm:grid-cols-3">
+        <StatCard
+          label="Revenue per reel"
           value={formatInr(n.revenuePerPublished, { compact: true })}
-          hint={`${formatInr(c.attributedRevenue, { compact: true })} traced to content of ${formatInr(c.revenue, { compact: true })} recorded`}
-          icon={<IndianRupee />}
-          tone="success"
+          hint="attributed under last-touch"
         />
         <StatCard
           label="Content ROI"
           value={n.contentRoi == null ? "—" : `${Math.round(n.contentRoi * 100)}%`}
           hint={`${c.creditsUsed} credits ≈ ${formatInr(c.generationCostInr, { compact: true })}`}
-          icon={<Coins />}
+        />
+        <StatCard
+          label="Ideas approved"
+          value={percent(n.approvalRate)}
+          hint={`${c.approved} of ${c.decided} decided`}
         />
       </div>
 
