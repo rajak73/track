@@ -66,4 +66,5 @@ export * from "./performance";
 export * from "./billing";
 export * from "./whatsapp-service";
 export * from "./analytics-service";
+export * from "./next-best-action";
 export * from "./admin";
