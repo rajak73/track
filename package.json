@@ -29,6 +29,7 @@
     "test:all": "pnpm test:unit && pnpm test:integration",
     "pretest:e2e": "node scripts/free-e2e-port.mjs",
     "test:e2e": "playwright test",
+    "test:e2e:batched": "./scripts/e2e-batched.sh",
     "verify": "pnpm doctor && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:all && pnpm build",
     "pilot:simulate": "tsx packages/core/src/scripts/pilot-simulation.ts",
     "proof:restaurant": "tsx packages/core/src/scripts/restaurant-proof.ts",
@@ -42,7 +43,8 @@
     "verify:e2e": "./scripts/verify-e2e.sh",
     "doctor": "tsx packages/core/src/scripts/doctor.ts",
     "clean:temp": "tsx packages/core/src/scripts/doctor.ts --clean-temp",
-    "clean:cache": "rm -rf apps/web/.next/cache"
+    "clean:cache": "rm -rf apps/web/.next/cache",
+    "smoke:staging": "tsx packages/core/src/scripts/smoke.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
