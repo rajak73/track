@@ -28,6 +28,7 @@ model User {
   accounts     Account[]
   sessions     Session[]
   passwordResets PasswordResetToken[]
+  onboardingDraft OnboardingDraft?
   memberships  OrganizationMember[]
   decisions    ContentOpportunity[] @relation("OpportunityDecidedBy")
   versions     ContentVersion[]
@@ -276,6 +277,35 @@ model Brand {
 
   @@unique([workspaceId, slug])
   @@index([organizationId])
+}
+
+/// Server-side onboarding draft (pilot UX §11).
+///
+/// Onboarding used to live entirely in React state, so a refresh, a closed tab or a logout threw
+/// the whole thing away and the owner started at step one. The draft is keyed to the user because
+/// it exists before any organization or brand does.
+model OnboardingDraft {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  /// Which vertical the owner picked; drives every field the wizard asks for.
+  vertical       String   @default("SALON")
+  /// The step they were last on, so a return resumes rather than restarts.
+  currentStep    String   @default("vertical")
+  /// Steps they have finished, for progress and for deciding where to resume.
+  completedSteps String[] @default([])
+  /// Everything typed so far, keyed by field. Deliberately loose: the vertical registry decides
+  /// which keys exist, and the engine must not need a migration to support a new vertical.
+  data           Json     @default("{}")
+  /// Set once the draft has been turned into a real organization and brand.
+  organizationId String?
+  brandId        String?
+  completedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
 }
 
 model BrandBrain {
