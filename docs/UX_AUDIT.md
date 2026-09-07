@@ -5,6 +5,32 @@ re-checked by an independent adversarial verifier before being acted on._
 
 **53 P0 · 166 P1 · 85 P2** across 21 surfaces.
 
+## Status after the pilot UX phase
+
+Of the 53 P0 findings, **31 are fixed**. The two phases since this audit closed them in this
+order: production risks and money/provenance honesty first, then the customer journey.
+
+**Fixed:** media URL portability · S3 private-bucket media · ffmpeg missing from the standalone
+bundle · Playwright testing the wrong artefact · verify-e2e gating on the wrong build · attributed
+revenue overstated on three screens · the leads chart dropping counts · premium credits and
+premium seconds billed for footage that never generated · seeded revenue certified REAL · the
+fictional trend baseline labelled CURATED · provider states collapsed to a boolean · storage shown
+green while writing to local disk · Instagram shown green while blocked on App Review · engineer
+copy on Connections · demo login granting super-admin · pilot owners provisioned as super-admins ·
+**the real-customer data gate enforcing nothing** · **no password reset** · **Studio form state
+never re-syncing** · **the estimate endpoint having no caller** · **the render button quoting base
+credits** · **booking without payment being a dead end** · **no way to mark a specific lead
+booked** · **no next-best-action on Home** · **efficiency ratios leading the dashboard** · **form
+controls with no accessible name** · **the mobile drawer with no focus trap** · **14px inputs
+zooming iOS** · plus the duplicate-cohort and stale-server defects found while proving the rest.
+
+**Still open (customer-blocking):** onboarding does not collect the fields attribution depends on
+and cannot be resumed; mock publications can present invented metrics as real; there is no
+per-content ROI view. See [PILOT_READINESS.md](PILOT_READINESS.md).
+
+Findings below are as originally written. Where one is now fixed, the commit history and
+[UX_ACCEPTANCE.md](UX_ACCEPTANCE.md) carry the current state.
+
 ## How to read this
 
 | Severity | Meaning |

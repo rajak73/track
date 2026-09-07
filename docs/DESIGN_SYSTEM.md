@@ -78,13 +78,41 @@ a card that can contain a table or long text needs `*:min-w-0`.
 **Tab lists scroll.** `TabsList` is `max-w-full overflow-x-auto`, because an inline-flex list of
 four triggers is wider than a phone.
 
+## Patterns added in the pilot UX phase
+
+**Next-best-action card.** One instruction, one button, above everything else on Home. Fed by
+`getNextBestActions()`, which is deliberately deterministic — ordering the owner's day is a product
+decision with a right answer, not something to hand to a model.
+
+**Cost confirmation before spend.** `RenderConfirm` asks the server what the work will actually
+cost and shows credits, the resulting balance, premium seconds and any blocker before charging
+anything. Any future action that spends the customer's money should follow this shape: never quote
+a constant, never charge before showing.
+
+**Per-row next step.** `LeadNextAction` shows the one thing outstanding for that row — nothing yet,
+"Mark paid", or the amount collected — instead of a global form that makes the owner retype who she
+was looking at.
+
+**Saved / Unsaved state.** Anything with an editable form states which it is. Whether her typing is
+safe is not something an owner should infer.
+
+**Modal drawer.** The mobile navigation is `role="dialog"` + `aria-modal`, traps Tab at both ends,
+closes on Escape, and returns focus to the button that opened it. Any future drawer or sheet must
+do the same.
+
+**Mobile-safe inputs.** Controls are `text-base sm:text-sm` — 16px on phones so iOS does not zoom
+the page on focus, 14px from `sm` up so desktop density is unchanged. Never drop a bare `text-sm`
+onto an input.
+
+**Button groups are radiogroups.** A group of buttons conveying a choice needs
+`role="radiogroup"` + `role="radio"` + `aria-checked`, not colour alone.
+
 ## Known gaps
 
 Honest list; these are real and unfixed. Full detail in [UX_AUDIT.md](UX_AUDIT.md).
 
-- **Touch.** Inputs are 14px, so iOS Safari zooms the page on focus. Tooltips are the only
-  explanation mechanism and never fire on touch — the product explains itself exclusively to
-  people with a mouse.
+- **Touch.** Inputs are fixed (16px on phones), but tooltips are still the only explanation
+  mechanism in several places and never fire on touch.
 - **Dialogs** have no max-height or scroll containment, so a long form on a phone is unreachable.
 - **Four parallel badge implementations** and five status-colour vocabularies have grown up
   alongside each other and should converge.
@@ -93,3 +121,5 @@ Honest list; these are real and unfixed. Full detail in [UX_AUDIT.md](UX_AUDIT.m
 - **No documented type or spacing scale.** Sizes are chosen ad hoc at each call site.
 - **The compact provenance badge** degrades to a 12px unlabelled icon, so simulated revenue and
   real revenue look identical on a phone.
+- **Form labels** are fixed in the booking/payment flow; the rest of the app still has many
+  controls without an associated label.
