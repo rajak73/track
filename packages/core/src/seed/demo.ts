@@ -521,6 +521,11 @@ export async function seedDemo(opts: { email?: string; password?: string } = {})
             leadId: lead.id,
             conversionId: conv.id,
             source: bi % 2 === 0 ? "RAZORPAY" : "MANUAL",
+            // Seeded money is invented. Without these two overrides recordRevenue infers
+            // REAL/VERIFIED from the payment source, and the one mechanism built to stop an
+            // owner mistaking demo rupees for real ones would certify the demo rupees instead.
+            sourceClass: "SYNTHETIC",
+            verificationStatus: "UNVERIFIED",
             externalId: `pay_${randomCode(10)}`,
             description: `${cfg.industry === "salon" ? "Keratin booking" : "Order"} via ${l % 2 === 0 ? "WhatsApp" : "website"}`,
             occurredAt: new Date(publishedAt.getTime() + 31 * 36e5),
@@ -530,6 +535,8 @@ export async function seedDemo(opts: { email?: string; password?: string } = {})
               amount: 499 + bi * 300,
               leadId: lead.id,
               source: "WEBHOOK",
+              sourceClass: "SYNTHETIC",
+              verificationStatus: "UNVERIFIED",
               externalId: `order_${randomCode(10)}`,
               description: "Repeat order (webhook)",
               occurredAt: new Date(publishedAt.getTime() + 120 * 36e5),

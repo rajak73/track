@@ -36,6 +36,7 @@ export async function getBrandDashboard(
     qualified,
     conversions,
     revenue,
+    attributedRevenue,
     credits,
     insights,
     leadTrend,
@@ -77,6 +78,13 @@ export async function getBrandDashboard(
       where: { brandId, occurredAt: range },
       _sum: { amount: true },
     }),
+    // Revenue we can actually tie to a piece of content. A walk-in the owner keyed in by hand
+    // has no contentItemId, and calling it "attributed" would credit the Reels for the whole
+    // till. Every ROI figure must be built from this, never from the total.
+    prisma.revenueEvent.aggregate({
+      where: { brandId, occurredAt: range, contentItemId: { not: null } },
+      _sum: { amount: true },
+    }),
     prisma.creditLedgerEntry.aggregate({
       where: {
         reason: "CONSUMPTION",
@@ -95,10 +103,14 @@ export async function getBrandDashboard(
   const sum = (k: keyof (typeof perf)[number]) => perf.reduce((a, r) => a + Number(r[k] ?? 0), 0);
   const published = perf.length;
   const revenueTotal = Number(revenue._sum.amount ?? 0);
+  const revenueAttributed = Number(attributedRevenue._sum.amount ?? 0);
   const creditsUsed = -(credits._sum.delta ?? 0);
   const generationCostInr = creditsUsed * CREDIT_TO_INR;
   const roi = computeRoi({
-    revenue: revenueTotal,
+    // Content ROI and revenue-per-post compare what content earned against what content cost.
+    // Feeding the till total in here produced ROI in the thousands of percent for salons whose
+    // revenue is mostly walk-ins.
+    revenue: revenueAttributed,
     generationCostInr,
     leads,
     conversions,
@@ -132,14 +144,17 @@ export async function getBrandDashboard(
     const d = r.publishedAt.toISOString().slice(0, 10);
     const e = daily.get(d) ?? { date: d, views: 0, leads: 0, revenue: 0, published: 0 };
     e.views += r.views;
-    e.leads += r.leads;
     e.revenue += r.revenue;
     e.published += 1;
     daily.set(d, e);
   }
+  // Leads sit on the day the enquiry actually arrived, not the day the post that earned it went
+  // out. Keying them off publishedAt (as this once did, via the performance record's own lead
+  // count) drew a flat zero on every day the salon posted nothing, however busy the phone was.
   for (const l of leadTrend) {
     const d = l.createdAt.toISOString().slice(0, 10);
     const e = daily.get(d) ?? { date: d, views: 0, leads: 0, revenue: 0, published: 0 };
+    e.leads += typeof l._count === "number" ? l._count : 1;
     daily.set(d, e);
   }
   return {
@@ -158,7 +173,10 @@ export async function getBrandDashboard(
       leads,
       qualifiedLeads: qualified,
       conversions,
+      /** Every rupee the business recorded, however it arrived. */
       revenue: revenueTotal,
+      /** Only the rupees traceable to a piece of content. */
+      attributedRevenue: revenueAttributed,
       creditsUsed,
       generationCostInr,
     },

@@ -1,7 +1,17 @@
 import type { RawTrend, TrendFetchOptions, TrendSourceProvider } from "./types";
 import { SEED_TRENDS } from "./seed-trends";
 
-/** Seeded/curated trends. Always available; forms the demo baseline. */
+/**
+ * The built-in demo trend baseline. Always available, so it is what a brand sees before any real
+ * trend source is connected.
+ *
+ * These trends are invented (see seed-trends.ts) — plausible Indian formats with fictional
+ * creators and plausible-looking metrics. They are therefore SYNTHETIC, not CURATED: CURATED in
+ * the provenance model means a human verified something that actually happened, and the owner
+ * reads that chip as "GrowthOS saw this post". A business owner must never film a Reel because
+ * of a trend nobody observed. Operator-curated real trends come through curateTrend() instead,
+ * which sets CURATED and records a curator and a reason.
+ */
 export class ManualTrendProvider implements TrendSourceProvider {
   readonly name = "MANUAL";
   isAvailable(): boolean {
@@ -17,8 +27,8 @@ export class ManualTrendProvider implements TrendSourceProvider {
       const platform = t.platform === ("LINKEDIN" as unknown) ? "INSTAGRAM" : t.platform;
       return {
         provider: this.name,
-        sourceClass: "CURATED" as const,
-        verificationStatus: "CURATED" as const,
+        sourceClass: "SYNTHETIC" as const,
+        verificationStatus: "UNVERIFIED" as const,
         fetchedAt: now,
         platform,
         externalId: t.id,

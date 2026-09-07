@@ -41,12 +41,17 @@ test.describe.serial("salon pilot", () => {
     await demoLogin(page);
     await page.goto(`/app/b/${brandId}/trends`);
     await waitForHeading(page, "Trend discovery");
-    await expect(page.getByTestId("provenance-CURATED").first()).toBeVisible();
+    // The demo baseline is invented, so it must carry the simulated chip — never the curated one,
+    // which tells the owner a human verified a post that really happened.
+    await expect(page.getByTestId("provenance-SYNTHETIC").first()).toBeVisible();
+    await expect(page.getByTestId("provenance-CURATED")).toHaveCount(0);
     const href = await page.locator('a[href*="/trends/"]').first().getAttribute("href");
     await page.goto(href!);
-    await expect(page.getByText("Evidence")).toBeVisible();
-    await expect(page.getByText("Last fetched")).toBeVisible();
-    await expect(page.getByText("Score breakdown")).toBeVisible();
+    // Match the section headings themselves: the provenance descriptions are prose, and a
+    // substring match picks up whichever card happens to contain the word.
+    await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible();
+    await expect(page.getByText("Last fetched").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Score breakdown" })).toBeVisible();
     // No unsupported "viral" labelling anywhere on the page (BR-006).
     expect(await page.locator("body").innerText()).not.toMatch(/\bviral\b/i);
   });
@@ -140,9 +145,12 @@ test.describe.serial("salon pilot", () => {
 
     await page.goto(`/app/b/${brandId}/revenue`);
     await waitForHeading(page, "Revenue & attribution");
-    // RULE-06: the attribution model must be named, and manual entries labelled.
+    // RULE-06: the attribution model must be named, and every row must say where its number
+    // came from. The demo workspace's money is seeded, so it must read as simulated — a "Real"
+    // chip on invented revenue is the one badge that would actively mislead the owner.
     await expect(page.getByText(/attributed under last-touch/).first()).toBeVisible();
-    await expect(page.getByTestId("provenance-USER_SUPPLIED").first()).toBeVisible();
+    await expect(page.getByTestId("provenance-SYNTHETIC").first()).toBeVisible();
+    await expect(page.getByTestId("provenance-REAL")).toHaveCount(0);
   });
 
   test("RULE-03: billing shows a finite premium-footage allowance", async ({ page }) => {

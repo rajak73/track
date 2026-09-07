@@ -148,9 +148,12 @@ export function ConversionFlow({
             : `${labels.conversionSingular} recorded and attributed. Mark it paid once money is collected.`
           : "Saved. No tracked click matched, so this stays unattributed.",
       );
+      // Refresh before tearing the dialog down. Closing first re-renders this subtree, and the
+      // refresh that follows can lose the race — leaving the owner looking at a list without the
+      // booking she just saved, whose obvious next move is to record it a second time.
+      router.refresh();
       setOpen(false);
       reset();
-      router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save");
     } finally {

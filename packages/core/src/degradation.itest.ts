@@ -11,7 +11,7 @@ import { createFixture, type Fixture } from "./test-helpers";
 import { getRouter, resetRouter, setRouterForTests, getStorage } from "./context";
 import { generateOpportunities, decideOpportunity } from "./opportunities";
 import { generatePreview, generateFinal } from "./content/generation";
-import { getCreditBalance, consumeCredits, grantCredits } from "./credits";
+import { getCreditBalance, consumeCredits, grantCredits, getPremiumBudget } from "./credits";
 import { getBrandDashboard, getRevenueAttribution } from "./analytics-service";
 import { recordClick, createTrackingLinkInternal } from "./attribution";
 import { curateTrend } from "./trend-curation";
@@ -330,5 +330,71 @@ describe("§52 credit ledger consistency", () => {
       await getCreditBalance(f.orgId),
       "a reversal must return the wallet to where it was",
     ).toBe(before);
+  });
+});
+
+describe("§52 premium is billed only when premium actually ran", () => {
+  it("releases the premium reservation and the allowance on a fallback render", async () => {
+    delete process.env.FAL_KEY;
+    await grantCredits({
+      organizationId: f.orgId,
+      credits: 300,
+      reason: "ADJUSTMENT",
+      description: "Premium metering test budget",
+    });
+    const opp = await anOpportunity();
+    await decideOpportunity(f.ownerId, f.brandId, opp.id, { decision: "APPROVE" });
+    const { item } = await generatePreview(opp.id, { userId: f.ownerId });
+
+    // Plan real premium footage into the version, then take the provider away.
+    const version = await prisma.contentVersion.findFirstOrThrow({
+      where: { contentItemId: item.id },
+      orderBy: { createdAt: "desc" },
+    });
+    await prisma.contentVersion.update({
+      where: { id: version.id },
+      data: { premiumSeconds: 5, reelPlan: { premiumSeconds: 5 } },
+    });
+
+    // The org needs an allowance for the fallback to be observable at all: with 0s the render is
+    // refused up front, which is a different (also correct) behaviour.
+    await prisma.subscription.upsert({
+      where: { organizationId: f.orgId },
+      create: {
+        organizationId: f.orgId,
+        premiumSecondsPerPeriod: 60,
+        currentPeriodEnd: new Date(Date.now() + 30 * 864e5),
+      },
+      update: { premiumSecondsPerPeriod: 60 },
+    });
+
+    const budgetBefore = await getPremiumBudget(f.orgId);
+    const balanceBefore = await getCreditBalance(f.orgId);
+    const res = await generateFinal(item.id, { userId: f.ownerId });
+    const balanceAfter = await getCreditBalance(f.orgId);
+    const budgetAfter = await getPremiumBudget(f.orgId);
+
+    expect(
+      res.premiumFallback,
+      "no premium provider is configured, so this must be a fallback",
+    ).toBe(true);
+    expect(res.premiumSecondsUsed).toBe(0);
+
+    // 5 planned seconds would have cost 20 credits on top of the base rate.
+    const spent = balanceBefore - balanceAfter;
+    const meta = (await import("@growthos/shared")).CONTENT_FORMAT_META;
+    const base = meta[res.item.format as keyof typeof meta]!.baseCredits;
+    expect(spent, "a slideshow must not be billed at the premium rate").toBeLessThanOrEqual(base);
+
+    // And the premium-seconds allowance must be untouched.
+    expect(budgetAfter.usedSeconds).toBe(budgetBefore.usedSeconds);
+    expect(budgetAfter.remainingSeconds).toBe(budgetBefore.remainingSeconds);
+
+    // The creative says what actually produced it.
+    const provenance = (res.item.provenance ?? {}) as Record<string, unknown>;
+    expect(provenance.renderer).toBe("sharp+ffmpeg");
+    expect(provenance.premiumFallback).toBe(true);
+    expect(provenance.premiumSecondsPlanned).toBe(5);
+    expect(provenance.premiumSecondsUsed).toBe(0);
   });
 });
