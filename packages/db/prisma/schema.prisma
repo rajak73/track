@@ -27,11 +27,33 @@ model User {
 
   accounts     Account[]
   sessions     Session[]
+  passwordResets PasswordResetToken[]
   memberships  OrganizationMember[]
   decisions    ContentOpportunity[] @relation("OpportunityDecidedBy")
   versions     ContentVersion[]
   auditLogs    AuditLog[]
 }
+/// One-time password reset token (production activation §3).
+///
+/// Only a SHA-256 hash of the token is stored: a leaked database must not hand anyone a working
+/// reset link. The token itself exists only in the email that was sent.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  /// SHA-256 of the raw token. Never store or log the token itself.
+  tokenHash String    @unique
+  expiresAt DateTime
+  /// Set the moment the token is redeemed, making it single-use.
+  usedAt    DateTime?
+  requestedIp String?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+
 
 model Account {
   id                String  @id @default(cuid())

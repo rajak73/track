@@ -49,6 +49,7 @@ describe("§28 the real-customer data gate is enforced on the paths that carry P
       recordBrandConversion(f.ownerId, realBrandId, {
         customerName: "Priya Sharma",
         amount: 2500,
+        paymentCollected: false,
       }),
     ).rejects.toMatchObject({ code: "REAL_CUSTOMER_MODE_OFF" });
   });
