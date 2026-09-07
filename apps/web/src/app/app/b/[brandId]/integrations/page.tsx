@@ -62,7 +62,7 @@ export default async function IntegrationsPage({
         title="Connections"
         description="Link the accounts your customers already use. Anything not connected yet still works — GrowthOS prepares the post and you publish it yourself."
       />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 *:min-w-0 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Social accounts</CardTitle>
@@ -200,7 +200,7 @@ export default async function IntegrationsPage({
               Adapters ready; connect when credentials are available. Webhooks work today.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <CardContent className="grid gap-3 *:min-w-0 sm:grid-cols-2 lg:grid-cols-4">
             {[
               [
                 ShoppingBag,
