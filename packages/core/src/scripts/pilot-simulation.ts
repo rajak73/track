@@ -21,7 +21,18 @@ const { user } = await core.signupWithPassword({
   email,
   password: "password123",
 });
-await prisma.user.update({ where: { id: user.id }, data: { isSuperAdmin: true } });
+// A separate operator identity for the admin-only calls below. Promoting the BUSINESS OWNER,
+// as this used to, is how a real pilot salon ends up with "Admin" and "Pilot ops" in her
+// sidebar — showing her every other salon's revenue and what each pays us (§53).
+const operator = await prisma.user.create({
+  data: {
+    email: `operator-${Date.now()}@growthos.in`,
+    name: "GrowthOS Operator",
+    passwordHash: await core.hashPassword("password123"),
+    isSuperAdmin: true,
+    emailVerified: new Date(),
+  },
+});
 const { org } = await core.createOrganization({
   userId: user.id,
   name: "Sim Salon Co",
@@ -67,17 +78,21 @@ await core.updateSalonProfile(user.id, brand.id, {
 log(`SALON      Sim Glow Studio · Hyderabad · Hinglish · hair colour ₹2,500`);
 
 // ---- 2. Pilot cohort -------------------------------------------------------
-const cohort = await core.createPilotCohort(user.id, {
+const cohort = await core.createPilotCohort(operator.id, {
   name: "Sim Hyderabad pilot",
   city: "Hyderabad",
   startDate: new Date(),
   foundingPriceInr: 1499,
 });
-await core.enrollBrandInPilot(user.id, { cohortId: cohort.id, brandId: brand.id, priceInr: 1499 });
+await core.enrollBrandInPilot(operator.id, {
+  cohortId: cohort.id,
+  brandId: brand.id,
+  priceInr: 1499,
+});
 log(`COHORT     ${cohort.name} · ₹1,499/month founding price`);
 
 // ---- 3. Curated trend with provenance -------------------------------------
-const trend = await core.curateTrend(user.id, {
+const trend = await core.curateTrend(operator.id, {
   title: "Hyderabad hair colour reveal with the slow-turn transition",
   sourceUrl: "https://www.instagram.com/reel/SimCurated01/",
   sourcePlatform: "INSTAGRAM",
@@ -252,7 +267,9 @@ if (process.env.KEEP_SIM === "1") {
 } else {
   await prisma.pilotCohort.deleteMany({ where: { id: cohort.id } });
   await prisma.organization.deleteMany({ where: { id: org.id } });
-  await prisma.user.deleteMany({ where: { id: user.id } });
+  await prisma.user.deleteMany({ where: { id: { in: [user.id, operator.id] } } });
+  // The throwaway operator goes with the tenant; leaving super-admins lying around in
+  // a shared database is exactly the accumulation this split exists to prevent.
   log(``);
   log(`CLEANUP    simulation tenant removed (set KEEP_SIM=1 to keep it)`);
 }
