@@ -104,7 +104,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
         <StatCard
           label="Revenue / published post"
           value={formatInr(n.revenuePerPublished, { compact: true })}
-          hint={`${formatInr(c.revenue, { compact: true })} attributed`}
+          hint={`${formatInr(c.attributedRevenue, { compact: true })} traced to content of ${formatInr(c.revenue, { compact: true })} recorded`}
           icon={<IndianRupee />}
           tone="success"
         />

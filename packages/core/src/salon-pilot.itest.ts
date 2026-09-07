@@ -255,12 +255,14 @@ describe("RULE-03: derived versions keep their premium budget", () => {
 });
 
 describe("BR-004: trend provenance is stored", () => {
-  it("labels seeded trends as curated and computes evidence confidence", async () => {
+  it("labels the seeded demo trends as simulated, not as observed fact", async () => {
     const trends = await prisma.trend.findMany({ where: { sourceProvider: "MANUAL" }, take: 5 });
     expect(trends.length).toBeGreaterThan(0);
     for (const t of trends) {
-      expect(t.sourceClass).toBe("CURATED");
-      expect(t.verificationStatus).toBe("CURATED");
+      // The seed set is invented. Calling it CURATED would tell the owner a human verified a
+      // real post, and she would film against a trend that never happened.
+      expect(t.sourceClass).toBe("SYNTHETIC");
+      expect(t.verificationStatus).toBe("UNVERIFIED");
       expect(t.confidence).toBeGreaterThan(0);
       expect(t.confidence).toBeLessThanOrEqual(1);
       expect(t.fetchedAt).toBeInstanceOf(Date);

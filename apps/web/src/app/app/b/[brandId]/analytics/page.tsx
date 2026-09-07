@@ -66,7 +66,7 @@ export default async function AnalyticsPage({
         <StatCard
           label="Content ROI"
           value={n.contentRoi == null ? "—" : `${Math.round(n.contentRoi * 100)}%`}
-          hint={`${formatInr(c.revenue, { compact: true })} revenue vs ${formatInr(c.generationCostInr, { compact: true })} generation cost`}
+          hint={`${formatInr(c.attributedRevenue, { compact: true })} traced to content vs ${formatInr(c.generationCostInr, { compact: true })} generation cost`}
           tone="success"
         />
       </div>

@@ -355,7 +355,11 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
     Number(storedPlan?.premiumSeconds ?? version.premiumSeconds ?? 0),
   );
   if (premiumSeconds > 0) await assertPremiumSeconds(style.organizationId, premiumSeconds);
-  const required = meta.baseCredits + Math.ceil(premiumSeconds * 4);
+  // Reserved, not yet spent. Premium seconds are only genuinely consumed if a premium provider
+  // actually produces footage; on a fallback the reservation is released below rather than
+  // billed for a slideshow the owner could have had for the base price (§52).
+  const premiumReservedCredits = Math.ceil(premiumSeconds * 4);
+  const required = meta.baseCredits + premiumReservedCredits;
   await assertCredits(style.organizationId, required);
   // Credits protect the customer's wallet; this protects ours. A retry storm or a mispriced
   // model must not be able to spend real provider money at machine speed (§17).
@@ -558,9 +562,18 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
       ),
     );
   }
+  // What actually happened decides what is charged. getPremiumBudget() meters the allowance off
+  // ContentVersion.premiumSeconds, so leaving the planned figure on a fallback render would eat
+  // the owner's premium seconds for footage no provider ever generated.
+  const premiumSecondsUsed = generativeVideoUsed ? premiumSeconds : 0;
+  if (!generativeVideoUsed) credits -= premiumReservedCredits;
   await prisma.contentVersion.update({
     where: { id: version.id },
-    data: { finalAssetIds: finalAssets.map((a) => a.id), stage: "FINAL" },
+    data: {
+      finalAssetIds: finalAssets.map((a) => a.id),
+      stage: "FINAL",
+      premiumSeconds: premiumSecondsUsed,
+    },
   });
   await consumeCredits({
     organizationId: style.organizationId,
@@ -580,6 +593,9 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
         stage: "final",
         renderedAt: new Date().toISOString(),
         renderer: generativeVideoUsed ? "generative+ffmpeg" : "sharp+ffmpeg",
+        premiumSecondsPlanned: premiumSeconds,
+        premiumSecondsUsed,
+        premiumFallback: premiumSeconds > 0 && !generativeVideoUsed,
       },
     },
   });
@@ -595,7 +611,13 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
         metadata: { credits },
       },
     });
-  return { item: updated, assets: finalAssets, credits };
+  return {
+    item: updated,
+    assets: finalAssets,
+    credits,
+    premiumSecondsUsed,
+    premiumFallback: premiumSeconds > 0 && !generativeVideoUsed,
+  };
 }
 
 /** Regenerate a single part (hook | caption | script) into a NEW version — never destroys history. */
