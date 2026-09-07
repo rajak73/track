@@ -27,6 +27,7 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:all": "pnpm test:unit && pnpm test:integration",
+    "pretest:e2e": "node scripts/free-e2e-port.mjs",
     "test:e2e": "playwright test",
     "verify": "pnpm doctor && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:all && pnpm build",
     "pilot:simulate": "tsx packages/core/src/scripts/pilot-simulation.ts",

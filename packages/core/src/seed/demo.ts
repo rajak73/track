@@ -131,6 +131,9 @@ function daysAgo(n: number, hour = 19): Date {
   return d;
 }
 
+/** Marks the cohort this seed owns, so a re-seed can retire the previous one. */
+const DEMO_COHORT_NOTE = "Demo cohort seeded for the operator cockpit.";
+
 export async function seedDemo(opts: { email?: string; password?: string } = {}) {
   assertSeedAllowed();
   const email = opts.email ?? process.env.DEMO_EMAIL ?? "demo@growthos.in";
@@ -139,17 +142,42 @@ export async function seedDemo(opts: { email?: string; password?: string } = {})
   await prisma.organization.deleteMany({ where: { isDemo: true } });
   await prisma.user.deleteMany({
     where: {
-      email: { in: [email, "editor@growthos.in", "reviewer@growthos.in", "owner@salonowner.in"] },
+      email: {
+        in: [
+          email,
+          "operator@growthos.in",
+          "editor@growthos.in",
+          "reviewer@growthos.in",
+          "owner@salonowner.in",
+        ],
+      },
     },
   });
   await prisma.trend.deleteMany({
     where: { sourceProvider: { in: ["MANUAL", "COMPETITOR", "USER_URL"] } },
   });
+  // Cohorts are not org-scoped, so deleting the demo organizations leaves them behind. Without
+  // this every re-seed added another identically named cohort, and the operator cockpit filled
+  // up with duplicates of which only the newest had any salons in it.
+  await prisma.pilotCohort.deleteMany({ where: { notes: DEMO_COHORT_NOTE } });
 
+  // The demo account is a CUSTOMER account. It used to carry isSuperAdmin, which made anyone
+  // with the demo URL an operator: they could read every pilot salon's revenue, our cost of
+  // goods and what each customer pays per month, and the operator-only items appeared in the
+  // customer sidebar. Operator work belongs to the separate account created below (§53).
   const owner = await prisma.user.create({
     data: {
       email,
       name: "Demo Owner",
+      passwordHash: await hashPassword(password),
+      emailVerified: new Date(),
+    },
+  });
+  // A distinct operator identity, so the admin console has a way in that is not a customer login.
+  const operator = await prisma.user.create({
+    data: {
+      email: "operator@growthos.in",
+      name: "GrowthOS Operator",
       passwordHash: await hashPassword(password),
       isSuperAdmin: true,
       emailVerified: new Date(),
@@ -565,15 +593,15 @@ export async function seedDemo(opts: { email?: string; password?: string } = {})
   // Pilot cohort so the operator cockpit and KPIs have real (demo) data to render.
   const salonBrand = brands.find((b) => b.cfg.industry === "salon");
   if (salonBrand) {
-    const cohort = await createPilotCohort(owner.id, {
+    const cohort = await createPilotCohort(operator.id, {
       name: "Hyderabad founding pilot",
       city: "Hyderabad",
       startDate: daysAgo(35),
       foundingPriceInr: 1499,
-      notes: "Demo cohort seeded for the operator cockpit.",
+      notes: DEMO_COHORT_NOTE,
     });
-    await updatePilotCohort(owner.id, cohort.id, { status: "ACTIVE" });
-    await enrollBrandInPilot(owner.id, {
+    await updatePilotCohort(operator.id, cohort.id, { status: "ACTIVE" });
+    await enrollBrandInPilot(operator.id, {
       cohortId: cohort.id,
       brandId: salonBrand.brand.id,
       priceInr: 1499,
@@ -589,7 +617,7 @@ export async function seedDemo(opts: { email?: string; password?: string } = {})
       "bookingExplained",
       "paymentExplained",
     ]) {
-      await markManualOnboardingStep(owner.id, salonBrand.brand.id, step);
+      await markManualOnboardingStep(operator.id, salonBrand.brand.id, step);
     }
     // Record realistic operator effort and owner verdicts on the salon's content.
     const salonContent = await prisma.contentItem.findMany({

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { demoLogin, waitForHeading } from "./helpers";
+import { demoLogin, waitForHeading, operatorLogin } from "./helpers";
 
 /**
  * BRD §39: the export-first pilot path a real salon will actually use, verified in a browser.
@@ -11,10 +11,12 @@ test.describe.serial("export-first pilot path", () => {
   let trackingUrl: string;
 
   test("operator cockpit shows the pilot cohort with real numbers", async ({ page }) => {
-    await demoLogin(page);
+    await operatorLogin(page);
     // Select the seeded cohort explicitly — the default is whichever started most recently.
     const cohorts = await page.request.get("/api/admin/pilot/cohorts");
     const list = (await cohorts.json()) as { data: { id: string; name: string }[] };
+    // listPilotCohorts returns newest first, and the seed retires its previous cohort, so the
+    // first match is the one that actually has salons enrolled.
     const seeded = list.data.find((c) => c.name.includes("founding pilot")) ?? list.data[0]!;
     await page.goto(`/admin/pilot?cohort=${seeded.id}`);
     await waitForHeading(page, "Pilot operations");
@@ -103,12 +105,14 @@ test.describe.serial("export-first pilot path", () => {
     await page.goto(`/app/b/${brandId}/revenue`);
     await waitForHeading(page, /Revenue/);
     await expect(page.getByText("₹2,500").first()).toBeVisible();
+    // The cockpit is operator territory; the customer session cannot follow us in.
+    await operatorLogin(page);
     await page.goto("/admin/pilot");
     await expect(page.getByText("Glow & Grace Salon")).toBeVisible();
   });
 
   test("real customer data gate is off and blocks until acknowledged", async ({ page }) => {
-    await demoLogin(page);
+    await operatorLogin(page);
     await page.goto("/admin/real-customer-mode");
     await waitForHeading(page, "Real customer data gate");
     await expect(page.getByText(/not certify compliance/i)).toBeVisible();

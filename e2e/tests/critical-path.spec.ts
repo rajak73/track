@@ -167,8 +167,9 @@ test.describe.serial("critical path", () => {
     await expect(page.getByText("Payment simulated")).toBeVisible();
     await page.goto("/app/team");
     await waitForHeading(page, "Team & roles");
+    // A customer must not reach the operator console at all. Operator access itself is covered
+    // in pilot-activation.spec.ts, which signs in as the operator from a clean session.
     await page.goto("/admin");
-    await waitForHeading(page, "Admin");
-    await expect(page.getByText("Feature flags")).toBeVisible();
+    await expect(page).not.toHaveURL(/\/admin/);
   });
 });

@@ -26,7 +26,18 @@ const { user } = await core.signupWithPassword({
   email,
   password: "password123",
 });
-await prisma.user.update({ where: { id: user.id }, data: { isSuperAdmin: true } });
+// A separate operator identity for the admin-only calls below. Promoting the BUSINESS OWNER,
+// as this used to, is how a real pilot salon ends up with "Admin" and "Pilot ops" in her
+// sidebar — showing her every other salon's revenue and what each pays us (§53).
+const operator = await prisma.user.create({
+  data: {
+    email: `operator-${Date.now()}@growthos.in`,
+    name: "GrowthOS Operator",
+    passwordHash: await core.hashPassword("password123"),
+    isSuperAdmin: true,
+    emailVerified: new Date(),
+  },
+});
 const { org } = await core.createOrganization({
   userId: user.id,
   name: "Spice Route Co",
@@ -96,7 +107,7 @@ log(
 );
 
 // ---- 2. Curated restaurant trend --------------------------------------------
-const trend = await core.curateTrend(user.id, {
+const trend = await core.curateTrend(operator.id, {
   title: "Biryani handi reveal with the slow steam pull",
   sourceUrl: "https://www.instagram.com/reel/RestProof01/",
   sourcePlatform: "INSTAGRAM",
@@ -225,7 +236,9 @@ if (process.env.KEEP_SIM === "1") {
   log(`\nKEPT       organization ${org.id} retained (KEEP_SIM=1)`);
 } else {
   await prisma.organization.deleteMany({ where: { id: org.id } });
-  await prisma.user.deleteMany({ where: { id: user.id } });
+  await prisma.user.deleteMany({ where: { id: { in: [user.id, operator.id] } } });
+  // The throwaway operator goes with the tenant; leaving super-admins lying around in
+  // a shared database is exactly the accumulation this split exists to prevent.
   log(`\nCLEANUP    proof tenant removed (set KEEP_SIM=1 to keep it)`);
 }
 await prisma.$disconnect();
