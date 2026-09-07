@@ -117,9 +117,16 @@ jobs:
       - run: pnpm --filter @growthos/db generate
       - run: pnpm db:deploy
       - run: pnpm db:seed
+      - name: Install lsof (used by the E2E port guard)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lsof
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
-      - run: pnpm test:e2e
+      # Batched: one spec file at a time, restarting the server between files. The
+      # single-process run keeps one Next server alive for the entire suite and grows until the
+      # runner OOM-kills it, after which every later test fails with ECONNREFUSED and the report
+      # reads like a broken product. A GitHub runner has less memory than the machine where that
+      # was first observed, so this is the safe default here.
+      - run: pnpm test:e2e:batched
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
