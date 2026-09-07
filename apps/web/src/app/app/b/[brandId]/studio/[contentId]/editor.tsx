@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import {
   CalendarClock,
   Check,
-  Clapperboard,
   Copy,
   ExternalLink,
   History,
@@ -40,6 +39,7 @@ import { ExportPanel } from "./export-panel";
 import { api, waitForJob } from "@/lib/fetcher";
 import { formatDateTime, labelize, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { RenderConfirm } from "./render-confirm";
 
 interface Scene {
   index: number;
@@ -110,6 +110,12 @@ export interface ContentView {
   aiGenerated: boolean;
   generationCredits: number;
   generationCostUsd: number;
+  /** What actually produced the final render — see generation.ts. */
+  provenance?: {
+    renderer?: string;
+    premiumFallback?: boolean;
+    premiumSecondsPlanned?: number;
+  } | null;
   currentVersionId: string | null;
   currentVersion: Version | null;
   versions: Version[];
@@ -924,13 +930,29 @@ export function ContentEditor({
             />
           ) : null}
 
+          {/* §20. The render truthfully falls back when no premium provider answers; saying so is
+              the difference between a calm explanation and the owner wondering why her "premium"
+              reel looks like a slideshow. */}
+          {item.provenance?.premiumFallback ? (
+            <Card className="border-warning/40 bg-warning/5 p-4" data-testid="premium-fallback">
+              <div className="text-sm font-semibold">Made without premium footage</div>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Premium AI video wasn&apos;t available, so we built this reel from your own photos
+                and templates instead. You have not been charged for premium seconds.
+              </p>
+            </Card>
+          ) : null}
+
           <Card className="p-4">
             <div className="text-sm font-semibold">Next step</div>
             <div className="mt-3 space-y-2">
               {v && v.stage !== "FINAL" && item.format !== "TEXT_POST" && canApprove && !locked ? (
-                <Button
-                  className="w-full"
-                  onClick={() =>
+                <RenderConfirm
+                  brandId={brandId}
+                  contentId={item.id}
+                  baseCredits={CONTENT_FORMAT_META[item.format]?.baseCredits ?? 0}
+                  busy={busy === "render"}
+                  onRender={() =>
                     run(
                       "render",
                       async () => {
@@ -939,12 +961,7 @@ export function ContentEditor({
                       "Final creative rendered",
                     )
                   }
-                  loading={busy === "render"}
-                  data-testid="render-final"
-                >
-                  <Clapperboard /> Approve preview & render final (
-                  {CONTENT_FORMAT_META[item.format]?.baseCredits} cr)
-                </Button>
+                />
               ) : null}
               {(v?.stage === "FINAL" || item.format === "TEXT_POST") &&
               ["NEEDS_APPROVAL", "APPROVED", "DRAFT", "FAILED"].includes(item.status) &&
