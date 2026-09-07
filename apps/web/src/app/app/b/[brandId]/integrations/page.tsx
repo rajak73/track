@@ -6,7 +6,7 @@ import {
   CreditCard,
   Webhook,
 } from "lucide-react";
-import { listSocialAccounts, authorizeBrand, aiStatus } from "@growthos/core";
+import { listSocialAccounts, authorizeBrand, aiStatus, withMediaUrls } from "@growthos/core";
 import { getWhatsAppProvider, getBillingProvider } from "@growthos/integrations";
 import { prisma } from "@growthos/db";
 import { requireBrand, requireUser } from "@/lib/session";
@@ -35,11 +35,13 @@ export default async function IntegrationsPage({
       orderBy: { createdAt: "desc" },
       take: 8,
     }),
-    prisma.mediaAsset.findMany({
-      where: { brandId, source: { in: ["UPLOAD", "SEED"] } },
-      orderBy: { createdAt: "desc" },
-      take: 12,
-    }),
+    prisma.mediaAsset
+      .findMany({
+        where: { brandId, source: { in: ["UPLOAD", "SEED"] } },
+        orderBy: { createdAt: "desc" },
+        take: 12,
+      })
+      .then(withMediaUrls),
   ]);
   const canManage = ["OWNER", "ADMIN"].includes(ctx.role);
   const ai = aiStatus();

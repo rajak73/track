@@ -1,4 +1,5 @@
 import { prisma, type Platform } from "@growthos/db";
+import { mediaUrl } from "./media-url";
 import { NotFoundError, ValidationError, type AttributionDestination } from "@growthos/shared";
 
 /** Maps a vertical's attribution destination onto the TrackingLink kinds the schema stores. */
@@ -92,7 +93,7 @@ export async function buildExportPackage(
     .filter((a) => a.id !== cover?.id)
     .map((a) => ({
       assetId: a.id,
-      url: a.url,
+      url: mediaUrl(a),
       kind: a.kind,
       mimeType: a.mimeType,
       durationSec: a.durationSec,
@@ -166,7 +167,7 @@ export async function buildExportPackage(
     format: item.format,
     language: version.language,
     media,
-    coverImageUrl: cover?.url ?? null,
+    coverImageUrl: cover ? mediaUrl(cover) : null,
     caption: version.caption,
     hashtags: version.hashtags,
     cta: version.cta,

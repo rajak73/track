@@ -707,8 +707,10 @@ model MediaAsset {
   id          String    @id @default(cuid())
   brandId     String
   kind        AssetKind
+  /// Durable identity of the bytes. The URL a browser should fetch is derived from this at read
+  /// time (see packages/core/src/media-url.ts) and is deliberately NOT stored: persisting an
+  /// absolute URL freezes one origin into every row, so moving host would orphan them all.
   storageKey  String
-  url         String
   mimeType    String
   sizeBytes   Int       @default(0)
   width       Int?

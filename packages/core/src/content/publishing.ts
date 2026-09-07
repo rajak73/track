@@ -1,8 +1,12 @@
 import { prisma, type Publication } from "@growthos/db";
+import { mediaSignedUrl } from "../media-url";
 import { decryptSecret, getPublisher, PublishError } from "@growthos/integrations";
 import { appUrl, getStorage } from "../context";
 
 const BACKOFF_MINUTES = [2, 10, 30];
+
+/** A platform must finish pulling the media well within this window. */
+const PUBLISH_URL_TTL_SEC = 6 * 60 * 60;
 
 /**
  * Processes one publication with safe retries. State machine:
@@ -47,6 +51,13 @@ export async function processPublication(
   const caption = [version.caption, trackingLink ? `${appUrl()}/r/${trackingLink.code}` : null]
     .filter(Boolean)
     .join("\n\n");
+  // A platform fetches these bytes from its own servers, with no session and no cookie, so the
+  // canonical (session-authorized) URL would 403. Signed, expiring URLs are the only ones that
+  // actually work off-platform — and they are derived now rather than read from a frozen column.
+  const [videoUrl, ...carouselUrls] = await Promise.all([
+    video ? mediaSignedUrl(video, PUBLISH_URL_TTL_SEC) : Promise.resolve(null),
+    ...images.map((i) => mediaSignedUrl(i, PUBLISH_URL_TTL_SEC)),
+  ]);
   const publisher = getPublisher(pub.platform, pub.socialAccount.providerKind);
   const token = pub.socialAccount.accessTokenEnc
     ? safeDecrypt(pub.socialAccount.accessTokenEnc)
@@ -65,9 +76,9 @@ export async function processPublication(
         caption,
         title: pub.contentItem.title,
         hashtags: version.hashtags,
-        mediaUrl: video?.url ?? images[0]?.url ?? null,
+        mediaUrl: videoUrl ?? carouselUrls[0] ?? null,
         mediaType,
-        carouselUrls: images.map((i) => i.url),
+        carouselUrls,
         scheduledFor: pub.scheduledFor,
         aiDisclosure:
           pub.contentItem.brand.brain?.aiDisclosureEnabled && pub.contentItem.aiGenerated

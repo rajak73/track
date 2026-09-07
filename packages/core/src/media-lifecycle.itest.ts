@@ -25,7 +25,6 @@ async function asset(
       brandId,
       kind: "IMAGE",
       storageKey: key,
-      url: `/media/${key}`,
       mimeType: "image/png",
       sizeBytes: 14,
       source: "RENDERED",

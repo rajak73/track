@@ -2,6 +2,7 @@ import { prisma, type ContentStatus, type Prisma } from "@growthos/db";
 import { TZDate } from "@date-fns/tz";
 import { NotFoundError, randomCode, ValidationError, type ContentFormat } from "@growthos/shared";
 import { templatesForFormat } from "@growthos/rendering";
+import { withMediaUrls } from "../media-url";
 import { authorizeBrand } from "../tenancy";
 import { sha256 } from "@growthos/integrations";
 import type { Scene } from "@growthos/ai";
@@ -31,7 +32,9 @@ export async function getContentItem(userId: string, brandId: string, contentIte
   if (!item) throw new NotFoundError("Content not found");
   const assetIds = item.versions.flatMap((v) => [...v.previewAssetIds, ...v.finalAssetIds]);
   const assets = await prisma.mediaAsset.findMany({ where: { id: { in: assetIds } } });
-  return { ...item, assets, templates: templatesForFormat(item.format) };
+  // Resolve URLs here, at the edge of the server, so client components keep reading `asset.url`
+  // without any of them knowing where the bytes actually live (§2A).
+  return { ...item, assets: withMediaUrls(assets), templates: templatesForFormat(item.format) };
 }
 
 export async function listContent(

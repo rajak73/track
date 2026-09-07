@@ -147,7 +147,7 @@ export class S3StorageDriver implements StorageDriver {
   readonly name = "s3";
   private client: S3Client;
   constructor(
-    private readonly opts: { bucket: string; region: string; endpoint?: string; accessKeyId: string; secretAccessKey: string; publicUrl?: string },
+    private readonly opts: { bucket: string; region: string; endpoint?: string; accessKeyId: string; secretAccessKey: string; publicUrl?: string; appUrl?: string },
   ) {
     this.client = new S3Client({
       region: opts.region,
@@ -186,9 +186,21 @@ export class S3StorageDriver implements StorageDriver {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.opts.bucket, Key: safeKey(key) }));
   }
 
+  /**
+   * Canonical URL for an object, authorized by the caller's session.
+   *
+   * Customer media lives in a PRIVATE bucket — `put` deliberately sets no ACL — so a direct
+   * bucket URL is not viewable by a browser; it 403s. The URL therefore points at the app's
+   * own /media route, which checks the session and then streams the bytes back. That keeps
+   * `publicUrl` meaning the same thing on local disk and on S3/R2.
+   *
+   * S3_PUBLIC_URL is the deliberate exception: setting it says "this bucket (or the CDN in
+   * front of it) is genuinely public, serve from there".
+   */
   publicUrl(key: string): string {
-    const base = this.opts.publicUrl ?? `https://${this.opts.bucket}.s3.${this.opts.region}.amazonaws.com`;
-    return `${base.replace(/\/$/, "")}/${safeKey(key)}`;
+    const k = safeKey(key);
+    if (this.opts.publicUrl) return `${this.opts.publicUrl.replace(/\/$/, "")}/${k}`;
+    return `${(this.opts.appUrl ?? "").replace(/\/$/, "")}/media/${k}`;
   }
 
   async signedUrl(key: string, expiresInSec = DEFAULT_SIGNED_URL_TTL_SEC): Promise<string> {
@@ -264,6 +276,7 @@ export function getStorage(env: NodeJS.ProcessEnv = process.env): StorageDriver 
       accessKeyId: env.S3_ACCESS_KEY_ID,
       secretAccessKey: env.S3_SECRET_ACCESS_KEY,
       publicUrl: env.S3_PUBLIC_URL,
+      appUrl: env.APP_URL ?? "http://localhost:3000",
     });
   } else {
     cached = new LocalStorageDriver(path.resolve(workspaceRoot(), env.STORAGE_LOCAL_DIR ?? "./storage"), env.APP_URL ?? "http://localhost:3000");
