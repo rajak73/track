@@ -8,6 +8,7 @@ import {
   type PaymentMethod,
 } from "@growthos/shared";
 import { createLead, recordConversion, recordRevenue } from "./attribution";
+import { assertRealCustomerAllowed } from "./real-customer-mode";
 import { findOfferingByName } from "./offerings";
 import { syncContentPerformance } from "./performance";
 import { authorizeBrand } from "./tenancy";
@@ -69,6 +70,8 @@ export async function recordBrandConversion(
   input: RecordConversionInput,
 ): Promise<ConversionResult> {
   const ctx = await authorizeBrand(userId, brandId, "revenue:manage");
+  // The whole point of this call is to store a named customer, so the gate belongs here too.
+  await assertRealCustomerAllowed(ctx.organizationId, "recording a customer conversion");
   const vertical = verticalRegistry.get(ctx.brand.vertical);
   if (!input.customerName?.trim()) throw new ValidationError("Customer name is required");
   if (input.amount < 0) throw new ValidationError("Amount cannot be negative");

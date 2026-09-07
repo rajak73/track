@@ -17,6 +17,7 @@ import {
 import { sha256 } from "@growthos/integrations";
 import { appUrl } from "./context";
 import { authorizeBrand } from "./tenancy";
+import { assertRealCustomerAllowed } from "./real-customer-mode";
 
 export async function createTrackingLink(
   userId: string,
@@ -249,7 +250,10 @@ export async function createLead(
 }
 
 export async function createLeadForUser(userId: string, brandId: string, input: CreateLeadInput) {
-  await authorizeBrand(userId, brandId, "lead:manage");
+  const ctx = await authorizeBrand(userId, brandId, "lead:manage");
+  // A lead is a real person's name and phone number. This is the point where that enters the
+  // system through the product, so this is where the data gate has to hold (BRD §15).
+  await assertRealCustomerAllowed(ctx.organizationId, "recording a lead");
   return createLead(brandId, { ...input, sourceClass: "USER_SUPPLIED", recordedById: userId });
 }
 
@@ -342,7 +346,8 @@ export async function recordConversionForUser(
   brandId: string,
   input: { leadId: string; type?: string; value?: number; occurredAt?: Date },
 ) {
-  await authorizeBrand(userId, brandId, "revenue:manage");
+  const ctx = await authorizeBrand(userId, brandId, "revenue:manage");
+  await assertRealCustomerAllowed(ctx.organizationId, "recording a conversion");
   return recordConversion(brandId, {
     ...input,
     sourceClass: "USER_SUPPLIED",
@@ -444,7 +449,8 @@ export async function recordRevenue(
 }
 
 export async function recordRevenueForUser(userId: string, brandId: string, input: RevenueInput) {
-  await authorizeBrand(userId, brandId, "revenue:manage");
+  const ctx = await authorizeBrand(userId, brandId, "revenue:manage");
+  await assertRealCustomerAllowed(ctx.organizationId, "recording a payment");
   const result = await recordRevenue(brandId, {
     ...input,
     sourceClass: "USER_SUPPLIED",
