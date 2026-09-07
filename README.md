@@ -90,7 +90,11 @@ pnpm db:seed                    # demo agency, brands, trends, content, leads, r
 pnpm dev                        # web on http://localhost:3000 + worker
 ```
 
-Log in with **Explore the demo agency** on `/login` (or `demo@growthos.in` / `demo1234`). The demo owner is also a super-admin, so `/admin` is available.
+Log in with **Explore the demo agency** on `/login` (or `demo@growthos.in` / `demo1234`).
+
+The demo account is a **customer** account. The operator console at `/admin` needs
+`operator@growthos.in` (same password): a customer login must never reach other pilots' revenue,
+our cost of goods, or what each customer pays.
 
 `pnpm setup` runs install → generate → migrate → seed in one go.
 
@@ -180,6 +184,16 @@ Operator documentation:
 | `docs/DATA_PROCESSING_INVENTORY.md` | What data is stored, why, and its gaps |
 | `docs/LEGAL_REVIEW_CHECKLIST.md` | What still needs qualified legal review |
 | `docs/OPEN_DECISIONS.md` | OD-01 – OD-10 and how to change each |
+
+## Product documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/UX_AUDIT.md](docs/UX_AUDIT.md) | 21-surface audit judged as a non-technical owner: 53 P0, 166 P1, 85 P2 |
+| [docs/UX_ACCEPTANCE.md](docs/UX_ACCEPTANCE.md) | Ten pilot acceptance statements, answered honestly |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Tokens, primitives, the truth-telling components, known gaps |
+| [docs/FRONTEND_ARCHITECTURE.md](docs/FRONTEND_ARCHITECTURE.md) | App Router layout, boundaries, build hazards |
+| [docs/REALITY_MATRIX.md](docs/REALITY_MATRIX.md) | What is real, curated, simulated or mocked today |
 
 ## Verification
 

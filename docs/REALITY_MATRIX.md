@@ -21,8 +21,18 @@ row) and in the UI (provenance badges, simulated-data banners).
 
 | Capability | Class today | With credentials | Where enforced |
 |---|---|---|---|
-| Indian trend feed | `CURATED` — 24 seeded trends with source URL, region, language, `verificationStatus`, `confidence` | `REAL` via YouTube Data API (`YOUTUBE_API_KEY`) | `Trend.sourceClass`; trend cards show a provenance badge and detection time |
+| Indian trend feed | `SYNTHETIC` — 24 seeded demo trends. Plausible Indian formats with **fictional** creators and metrics; they were never observed on any platform | `REAL` via YouTube Data API (`YOUTUBE_API_KEY`) | `Trend.sourceClass`; trend cards show a provenance badge and detection time |
 | Manual trend curation | `CURATED` | unchanged | `curateTrend()` requires source URL + curator + written reason |
+
+> The seeded trend baseline used to be labelled `CURATED`, which the provenance model defines as
+> observed fact — so the owner read a trust chip saying GrowthOS had seen a real post, and could
+> film a Reel against a trend that never happened. Only `curateTrend()`, which demands a checkable
+> source URL, a named curator and a written reason, produces `CURATED`.
+>
+> Seeded demo **revenue** is likewise `SYNTHETIC`/`UNVERIFIED`. It previously carried a
+> RAZORPAY/WEBHOOK source, which made `recordRevenue` infer `REAL`/`VERIFIED` — the mechanism
+> built to stop an owner mistaking invented money for income was certifying the invented money.
+> An E2E test now asserts that no "Real" chip appears on demo revenue.
 | User-submitted trend URLs | `USER_SUPPLIED` | `REAL` metadata via oEmbed where reachable | `UserSubmittedURLProvider` |
 | Competitor posts | `SYNTHETIC` — deterministic per handle | `REAL` via Graph business discovery | Competitor pages carry a simulated-data banner |
 | Meta hashtag/trend search | `STUB` | `BLOCKED_EXTERNAL` (App Review) | `MetaTrendProvider.isAvailable() === false` |
