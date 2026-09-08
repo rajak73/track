@@ -73,31 +73,42 @@ RTO is measured in hours rather than minutes.
 compares row counts table by table, and checks referential integrity. It never writes to the
 source.
 
-Last run against the development database (6 September 2026):
+Run it as `pnpm check:backup` (it needs `DATABASE_URL` in the environment).
+
+Last run against the development database (8 September 2026):
 
 ```
-== 1. backup ==      wrote growthos-20260906-190811.dump (296K)
+== 1. backup ==      wrote growthos-20260908-123001.dump (356K)
 == 2. restore into a throwaway database ==
 == 3. compare row counts ==
-   Organization      source=25   restored=25   ok
-   Brand             source=13   restored=13   ok
-   ContentItem       source=24   restored=24   ok
-   MediaAsset        source=276  restored=276  ok
-   Lead              source=56   restored=56   ok
-   Conversion        source=37   restored=37   ok
-   RevenueEvent      source=34   restored=34   ok
-   ClickEvent        source=148  restored=148  ok
-   TrackingLink      source=30   restored=30   ok
-   ContentPerformanceRecord source=25 restored=25 ok
+   Organization      source=73   restored=73   ok
+   Brand             source=34   restored=34   ok
+   ContentItem       source=28   restored=28   ok
+   MediaAsset        source=505  restored=505  ok
+   Lead              source=70   restored=70   ok
+   Conversion        source=51   restored=51   ok
+   RevenueEvent      source=49   restored=49   ok
+   ClickEvent        source=162  restored=162  ok
+   TrackingLink      source=54   restored=54   ok
+   ContentPerformanceRecord source=28 restored=28 ok
 == 4. spot-check attribution integrity ==
    conversions with a missing lead after restore: 0
 BACKUP_RESTORE_CHECK_OK
 ```
 
-**What this proves:** the dump/restore path works and preserves attribution integrity.
-**What it does not prove:** that a *managed provider snapshot* restores correctly — that can
-only be rehearsed once a staging database exists on the real provider. It is on the founder
-checklist.
+**What this proves:** the dump/restore path works and preserves attribution integrity — a
+restored database still knows which content earned which rupee.
+
+**What it does not prove, and must not be read as proving:**
+
+- That a *managed provider snapshot* restores correctly. Only rehearsable once a staging database
+  exists on the real provider.
+- **Anything at all about object storage.** No object storage is configured, so bucket versioning,
+  lifecycle rules and media recovery have never been exercised. A database restored today would
+  reference `MediaAsset` rows whose bytes live on a developer's local disk. Treat media recovery
+  as untested until a bucket exists and this section says otherwise.
+
+Do not describe GrowthOS as having disaster recovery. It has a rehearsed database restore.
 
 ## Migration safety
 
