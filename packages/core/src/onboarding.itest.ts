@@ -1,7 +1,15 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@growthos/db";
 import { createFixture, type Fixture } from "./test-helpers";
-import { getDraft, getOrCreateDraft, resumeStep, saveDraft } from "./onboarding";
+import {
+  DRAFT_OFFERINGS_KEY,
+  getDraft,
+  getOrCreateDraft,
+  offeringsFromDraft,
+  resumeStep,
+  saveDraft,
+  serializeOfferings,
+} from "./onboarding";
 
 let f: Fixture;
 
@@ -81,5 +89,93 @@ describe("onboarding survives leaving and coming back", () => {
     expect(draft!.conversionFields.map((c) => c.key)).toContain("storeUrl");
     expect(draft!.conversionFields.map((c) => c.key)).not.toContain("bookingWhatsapp");
     expect(draft!.missing).toContain("Store URL");
+  });
+});
+
+/**
+ * §10. A pilot owner with two salons is normal. The draft is keyed to the user, so reopening setup
+ * for a second business used to hand back the finished draft — and "Add a business" quietly
+ * renamed the first one instead of creating a second.
+ */
+describe("adding a second business", () => {
+  it("reuses an unfinished draft, so a refresh does not restart setup", async () => {
+    const user = await prisma.user.create({
+      data: { email: `second-${Date.now()}@test.in`, name: "Two Salons" },
+    });
+    await saveDraft(user.id, { data: { name: "Half typed" }, completeStep: "vertical" });
+    const again = await getOrCreateDraft(user.id, { startFresh: true });
+    expect(again.data.name).toBe("Half typed");
+    expect(again.completedSteps).toContain("vertical");
+  });
+
+  it("starts a clean draft once the previous one has become a brand", async () => {
+    const user = await prisma.user.create({
+      data: { email: `second-done-${Date.now()}@test.in`, name: "Two Salons" },
+    });
+    await saveDraft(user.id, { data: { name: "First Salon" }, completeStep: "vertical" });
+    await prisma.onboardingDraft.update({
+      where: { userId: user.id },
+      data: { organizationId: f.orgId, brandId: f.brandId, completedAt: new Date() },
+    });
+
+    const fresh = await getOrCreateDraft(user.id, { startFresh: true });
+    expect(fresh.data.name).toBeUndefined();
+    expect(fresh.completedSteps).toEqual([]);
+    expect(fresh.currentStep).toBe("vertical");
+    expect(fresh.brandId).toBeNull();
+    // The account it belongs to survives: a second business is not a second account.
+    expect(fresh.organizationId).toBe(f.orgId);
+  });
+
+  it("leaves a finished draft alone when setup was not asked to start over", async () => {
+    const user = await prisma.user.create({
+      data: { email: `second-keep-${Date.now()}@test.in`, name: "Two Salons" },
+    });
+    await saveDraft(user.id, { data: { name: "First Salon" }, completeStep: "vertical" });
+    await prisma.onboardingDraft.update({
+      where: { userId: user.id },
+      data: { brandId: f.brandId, completedAt: new Date() },
+    });
+    const same = await getOrCreateDraft(user.id);
+    expect(same.data.name).toBe("First Salon");
+    expect(same.brandId).toBe(f.brandId);
+  });
+});
+
+/**
+ * §11. The draft used to keep only the NUMBER of things she sells. Type a menu, close the tab,
+ * come back: the list was gone and setup finished with a business that sold nothing.
+ */
+describe("what she sells survives leaving", () => {
+  it("keeps the list, not just its length", async () => {
+    const user = await prisma.user.create({
+      data: { email: `menu-${Date.now()}@test.in`, name: "Menu Keeper" },
+    });
+    await saveDraft(user.id, {
+      vertical: "RESTAURANT",
+      data: {
+        name: "Spice Route",
+        [DRAFT_OFFERINGS_KEY]: serializeOfferings([
+          { name: "Hyderabadi biryani", priceMin: 420 },
+          { name: "Filter coffee", priceMin: 60 },
+        ]),
+      },
+      completeStep: "offerings",
+    });
+
+    const draft = await getDraft(user.id);
+    const kept = offeringsFromDraft(draft!.data);
+    expect(kept.map((o) => o.name)).toEqual(["Hyderabadi biryani", "Filter coffee"]);
+    // Readiness counts the stored list, so she is not told a menu is missing that she typed.
+    expect(draft!.missing).not.toContain("At least one menu item");
+  });
+
+  it("survives a mangled value rather than breaking setup", async () => {
+    const user = await prisma.user.create({
+      data: { email: `menu-bad-${Date.now()}@test.in`, name: "Menu Keeper" },
+    });
+    await saveDraft(user.id, { data: { [DRAFT_OFFERINGS_KEY]: "not json" } });
+    const draft = await getDraft(user.id);
+    expect(offeringsFromDraft(draft!.data)).toEqual([]);
   });
 });

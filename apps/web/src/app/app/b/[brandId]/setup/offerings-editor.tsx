@@ -107,7 +107,7 @@ export function OfferingsEditor({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-testid="offerings-editor">
       {!readiness.ready ? (
         <Card>
           <CardContent className="pt-5 text-sm">

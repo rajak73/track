@@ -10,7 +10,14 @@ import { ok, parseBody, withAuth } from "@/lib/api";
  * return the next day. The draft belongs to the user because it exists before any organization or
  * brand does.
  */
-export const GET = withAuth(async ({ user }) => ok(await getOrCreateDraft(user.id)));
+export const GET = withAuth(async ({ req, user }) =>
+  ok(
+    await getOrCreateDraft(user.id, {
+      // "Add a business" says so explicitly; first-time setup never does.
+      startFresh: req.nextUrl.searchParams.get("fresh") === "1",
+    }),
+  ),
+);
 
 const patchSchema = z.object({
   vertical: z.enum(BUSINESS_VERTICALS).optional(),
