@@ -26,6 +26,21 @@ export async function getQueue(): Promise<Queue> {
   return bullQueue;
 }
 
+/**
+ * Proves the queue is reachable, for readiness probes (§33).
+ *
+ * Enqueueing is on the request path — approving an idea or starting a render fails outright if
+ * the queue is unreachable — so a web process that cannot reach Redis is not ready to serve,
+ * even though it can still render a page.
+ */
+export async function pingJobQueue(): Promise<void> {
+  if (jobDriver() !== "bullmq") return;
+  const q = await getQueue();
+  // getJobCounts() is a real round trip to Redis through the same connection enqueue uses, which
+  // is what we actually want to know — more useful than PING and typed by bullmq.
+  await q.getJobCounts("wait", "active", "failed");
+}
+
 export interface EnqueueOptions {
   organizationId?: string;
   brandId?: string;
