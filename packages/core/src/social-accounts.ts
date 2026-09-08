@@ -45,7 +45,10 @@ export async function connectSocialAccount(
       providerKind: input.providerKind ?? "MOCK",
       accessTokenEnc: input.accessToken ? encryptSecret(input.accessToken) : null,
       externalId: input.externalId ?? `mock_${input.platform.toLowerCase()}_${handle}`,
-      followers: input.followers ?? 1200,
+      // Zero, not an invented 1,200. A demo connection has never spoken to a platform, so it
+      // knows nothing about her audience — and a follower count is exactly the kind of number
+      // that gets screenshotted and believed.
+      followers: input.followers ?? 0,
     },
   });
 }

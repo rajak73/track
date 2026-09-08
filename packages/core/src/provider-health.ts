@@ -42,7 +42,7 @@ export interface ProviderHealth {
   state: ProviderState;
   /** What is actually serving requests right now. */
   activeProvider: string;
-  /** Why it is in this state, in one sentence an operator can act on. */
+  /** Why it is in this state, in one sentence an operator can act on. Names env vars; not for customers. */
   detail: string;
   /** Environment variables that would change the state. */
   requires: string[];
@@ -270,4 +270,76 @@ export function summarizeProviders(health: ProviderHealth[]): ProviderSummary {
     notConfigured: count("NOT_CONFIGURED"),
     allAiMocked: health.filter((h) => aiKeys.includes(h.key)).every((h) => h.state === "MOCK"),
   };
+}
+
+/**
+ * The same truth in the owner's words (§51).
+ *
+ * `detail` is written for whoever can fix it and names environment variables. A salon owner
+ * reading "No email provider (needs EMAIL_FROM plus RESEND_API_KEY...)" learns nothing she can
+ * act on and quite a lot about our plumbing. She needs to know what the capability does for her
+ * business and whether it is on — and, where it is not, whether that is her problem or ours.
+ */
+export interface OwnerFacingProvider {
+  key: string;
+  label: string;
+  /** What this does for her business. */
+  what: string;
+  /** The underlying state, so the existing customer-facing badge renders the wording. */
+  state: ProviderState;
+  status: "CONNECTED" | "NOT_CONNECTED" | "TEST_MODE" | "AWAITING_APPROVAL" | "NEEDS_ATTENTION";
+  /** One sentence, in her words, about what that means for her. */
+  meaning: string;
+}
+
+const OWNER_STATUS_FOR: Record<ProviderState, OwnerFacingProvider["status"]> = {
+  LIVE: "CONNECTED",
+  SANDBOX: "TEST_MODE",
+  MOCK: "NOT_CONNECTED",
+  NOT_CONFIGURED: "NOT_CONNECTED",
+  BLOCKED_EXTERNAL: "AWAITING_APPROVAL",
+  DEGRADED: "NEEDS_ATTENTION",
+  ERROR: "NEEDS_ATTENTION",
+};
+
+/** What each capability is FOR, said once, in business terms. */
+const OWNER_WHAT: Record<string, string> = {
+  llm: "Writes your hooks, captions and scripts.",
+  video: "Adds a few seconds of premium video to a reel.",
+  image: "Creates images when you have not uploaded your own.",
+  speech: "Reads your script aloud as a voiceover.",
+  translation: "Turns your content into Hindi and Hinglish.",
+  trends_youtube: "Finds what is trending in India right now.",
+  publishing_instagram: "Posts your reels to Instagram for you.",
+  publishing_youtube: "Posts your reels to YouTube for you.",
+  whatsapp_clicks: "Tracks which customers came from which post.",
+  whatsapp_cloud: "Sends you a daily WhatsApp with ideas to approve.",
+  payments: "Takes subscription payments and confirms them automatically.",
+  storage: "Stores your photos, videos and finished reels.",
+  email: "Emails you a link if you forget your password.",
+};
+
+const OWNER_MEANING: Record<OwnerFacingProvider["status"], string> = {
+  CONNECTED: "Working.",
+  TEST_MODE: "Running in test mode — nothing here charges a real card.",
+  NOT_CONNECTED: "Not switched on yet. GrowthOS uses a stand-in, and says so wherever it appears.",
+  AWAITING_APPROVAL:
+    "Waiting on the platform to approve us. You can still download the reel and post it yourself — every click is tracked either way.",
+  NEEDS_ATTENTION: "Something is wrong at our end. We can see it; you do not need to do anything.",
+};
+
+export function getOwnerFacingProviders(
+  env: NodeJS.ProcessEnv = process.env,
+): OwnerFacingProvider[] {
+  return getProviderHealth(env).map((p) => {
+    const status = OWNER_STATUS_FOR[p.state];
+    return {
+      key: p.key,
+      label: p.label,
+      what: OWNER_WHAT[p.key] ?? p.capability,
+      state: p.state,
+      status,
+      meaning: OWNER_MEANING[status],
+    };
+  });
 }
