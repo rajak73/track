@@ -19,7 +19,12 @@ import {
   type ContentFormat,
 } from "@growthos/shared";
 import { getRouter, getStorage, tenantMediaKey } from "../context";
-import { assertCredits, assertPremiumSeconds, consumeCredits } from "../credits";
+import {
+  assertCredits,
+  assertPremiumSeconds,
+  consumeCredits,
+  recordPremiumSecondsUsed,
+} from "../credits";
 import { assertWithinSpendLimits, estimatePremiumCostUsd } from "../spend-guard";
 import { persistContentCogs } from "../content-cost";
 import { toInput } from "../brand-brain";
@@ -567,6 +572,10 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
   // the owner's premium seconds for footage no provider ever generated.
   const premiumSecondsUsed = generativeVideoUsed ? premiumSeconds : 0;
   if (!generativeVideoUsed) credits -= premiumReservedCredits;
+  // Anything beyond this period's allowance comes out of what she bought, and that has to be
+  // written down — purchased seconds are paid for and must not reappear next month (§34). Recorded
+  // before the version becomes FINAL, because that is what meters the allowance.
+  await recordPremiumSecondsUsed(style.organizationId, premiumSecondsUsed);
   await prisma.contentVersion.update({
     where: { id: version.id },
     data: {

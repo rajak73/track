@@ -139,30 +139,60 @@ export async function generativeVideoUsedThisPeriod(organizationId: string): Pro
  * hybrid Reel architecture. Consumption is recorded on the ContentVersion that rendered it.
  */
 export interface PremiumBudget {
+  /** This period's allowance. Resets with the billing period. */
   planSeconds: number;
+  /** Seconds bought in credit packs, ever. Paid for outright, so they never expire. */
   purchasedSeconds: number;
+  /** Plan allowance consumed this period. */
   usedSeconds: number;
+  /** Purchased seconds consumed, ever. */
+  purchasedUsedSeconds: number;
   remainingSeconds: number;
   periodStart: Date;
   periodEnd: Date;
   planKey: PlanKey;
 }
 
+const round2 = (n: number) => Number(n.toFixed(2));
+
+/**
+ * What is left to render premium footage with.
+ *
+ * Two pots, and the difference between them matters (§34). The plan allowance is a monthly
+ * entitlement and resets. Credit-pack seconds were bought with money — the credits from the same
+ * pack go into a ledger and last, and the seconds must too. They used to be counted as "packs paid
+ * for since currentPeriodStart", so a plan change, which resets that date, silently destroyed
+ * seconds the customer had already paid for.
+ *
+ * The plan allowance is spent first, so an owner who never exceeds it keeps her purchased seconds
+ * for the month she actually needs them.
+ */
 export async function getPremiumBudget(organizationId: string): Promise<PremiumBudget> {
-  const sub = await prisma.subscription.findUnique({ where: { organizationId } });
+  const [sub, org] = await Promise.all([
+    prisma.subscription.findUnique({ where: { organizationId } }),
+    prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { premiumSecondsPurchasedUsed: true },
+    }),
+  ]);
   const planKey = sub?.plan ?? "FREE";
   const plan = PLANS[planKey];
   const periodStart = sub?.currentPeriodStart ?? new Date(Date.now() - 30 * 864e5);
   const periodEnd = sub?.currentPeriodEnd ?? new Date(Date.now() + 30 * 864e5);
   const planSeconds = sub?.premiumSecondsPerPeriod ?? plan.premiumSecondsPerMonth;
-  // Credit-pack purchases top up premium seconds within the same period.
+
   const purchases = await prisma.paymentOrder.findMany({
-    where: { organizationId, kind: "CREDIT_PACK", status: "PAID", paidAt: { gte: periodStart } },
+    where: { organizationId, kind: "CREDIT_PACK", status: "PAID" },
   });
   const purchasedSeconds = purchases.reduce(
     (a, o) => a + (CREDIT_PACKS.find((p) => p.key === o.itemKey)?.premiumSeconds ?? 0),
     0,
   );
+  const purchasedUsedSeconds = round2(org?.premiumSecondsPurchasedUsed ?? 0);
+
+  // Plan-allowance consumption is metered off the FINAL versions rendered this period. Only the
+  // portion covered by the allowance counts here; the overflow was billed to the purchased pot
+  // when it happened and is already in `purchasedUsedSeconds`.
   const used = await prisma.contentVersion.aggregate({
     where: {
       contentItem: { brand: { organizationId } },
@@ -171,19 +201,44 @@ export async function getPremiumBudget(organizationId: string): Promise<PremiumB
     },
     _sum: { premiumSeconds: true },
   });
-  const usedSeconds = Number((used._sum.premiumSeconds ?? 0).toFixed(2));
+  const usedSeconds = round2(Math.min(used._sum.premiumSeconds ?? 0, planSeconds));
+
+  const planRemaining = Math.max(0, planSeconds - usedSeconds);
+  const purchasedRemaining = Math.max(0, purchasedSeconds - purchasedUsedSeconds);
   return {
     planSeconds,
     purchasedSeconds,
     usedSeconds,
-    remainingSeconds: Math.max(
-      0,
-      Number((planSeconds + purchasedSeconds - usedSeconds).toFixed(2)),
-    ),
+    purchasedUsedSeconds,
+    remainingSeconds: round2(planRemaining + purchasedRemaining),
     periodStart,
     periodEnd,
     planKey,
   };
+}
+
+/**
+ * Records that a render actually used premium seconds.
+ *
+ * The plan allowance is drawn down first — it is metered from the rendered versions themselves, so
+ * nothing has to be written for it. Anything beyond the allowance comes out of what she bought,
+ * and that has to be persisted, because paid-for seconds must not come back next month.
+ */
+export async function recordPremiumSecondsUsed(
+  organizationId: string,
+  seconds: number,
+): Promise<void> {
+  if (seconds <= 0) return;
+  // Read BEFORE the render is written as FINAL, so `usedSeconds` is the allowance spent so far
+  // this period and the subtraction below is what is left of it.
+  const budget = await getPremiumBudget(organizationId);
+  const allowanceLeft = Math.max(0, budget.planSeconds - budget.usedSeconds);
+  const drawn = round2(Math.max(0, seconds - allowanceLeft));
+  if (drawn <= 0) return;
+  await prisma.organization.update({
+    where: { id: organizationId },
+    data: { premiumSecondsPurchasedUsed: { increment: drawn } },
+  });
 }
 
 /** Throws when a render would exceed the organization's premium-second ceiling. */

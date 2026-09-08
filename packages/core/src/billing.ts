@@ -100,7 +100,8 @@ export async function fulfilOrder(orderId: string, paymentRef: string) {
         status: "ACTIVE",
         provider: order.provider,
         externalId: paymentRef,
-        currentPeriodStart: new Date(),
+        // The period is NOT restarted here (§34). Moving currentPeriodStart forward made every
+        // credit pack bought earlier in the month look as though it had never been paid for.
         currentPeriodEnd: periodEnd,
         creditsPerPeriod: plan.creditsPerMonth,
         premiumSecondsPerPeriod: plan.premiumSecondsPerMonth,
@@ -177,7 +178,7 @@ export async function changePlanDirect(organizationId: string, plan: PlanKey) {
       plan,
       creditsPerPeriod: def.creditsPerMonth,
       premiumSecondsPerPeriod: def.premiumSecondsPerMonth,
-      currentPeriodStart: new Date(),
+      // Deliberately leaves currentPeriodStart alone (§34) — see fulfilOrder.
       currentPeriodEnd: periodEnd,
     },
   });
