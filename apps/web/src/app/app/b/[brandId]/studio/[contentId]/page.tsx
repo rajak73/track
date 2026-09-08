@@ -1,8 +1,14 @@
-import { getContentItem, listSocialAccounts, authorizeBrand, trackingUrl } from "@growthos/core";
+import {
+  getContentItem,
+  listSocialAccounts,
+  authorizeBrand,
+  trackingUrl,
+  isDemoMode,
+} from "@growthos/core";
 import { requireBrand, requireUser } from "@/lib/session";
 import { ContentEditor } from "./editor";
 
-export const metadata = { title: "Studio" };
+export const metadata = { title: "Content" };
 
 export default async function ContentPage({
   params,
@@ -29,6 +35,7 @@ export default async function ContentPage({
       timezone={ctx.brand.timezone}
       trackingBase={trackingUrl("")}
       languages={ctx.brand.brain?.languages ?? ["en"]}
+      demoMode={isDemoMode()}
     />
   );
 }

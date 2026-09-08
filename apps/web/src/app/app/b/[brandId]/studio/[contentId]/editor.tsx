@@ -44,7 +44,10 @@ import {
 } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/app/status-badge";
 import { ProvenanceBadge, SimulatedDataNotice } from "@/components/app/provenance-badge";
-import { ReelPlanBreakdown, type ReelPlanView } from "@/components/app/reel-plan";
+import { type ReelPlanView } from "@/components/app/reel-plan";
+import { Storyboard } from "@/components/app/storyboard";
+import { ReelPlayer, type ReelState } from "@/components/app/reel-player";
+import { GenerationProgress, type GenerationPhase } from "@/components/app/generation-progress";
 import { PageHeader } from "@/components/app/page-header";
 import { ExportPanel } from "./export-panel";
 import { api, waitForJob } from "@/lib/fetcher";
@@ -177,6 +180,7 @@ export function ContentEditor({
   timezone,
   trackingBase,
   languages,
+  demoMode,
 }: {
   brandId: string;
   item: ContentView;
@@ -185,6 +189,8 @@ export function ContentEditor({
   timezone: string;
   trackingBase: string;
   languages: string[];
+  /** Generated media in a demo workspace is simulated; the storyboard says so. */
+  demoMode?: boolean;
 }) {
   const router = useRouter();
   const v = item.currentVersion;
@@ -225,6 +231,21 @@ export function ContentEditor({
     ids.map((id) => item.assets.find((a) => a.id === id)).filter((a): a is Asset => Boolean(a));
   const previews = v ? assetsOf(v.previewAssetIds) : [];
   const finals = v ? assetsOf(v.finalAssetIds) : [];
+  /**
+   * Which of the player's states this content is actually in, from what the record already says.
+   * FALLBACK is a finished reel that no premium provider contributed to — a real outcome with its
+   * own explanation, not a failure.
+   */
+  const reelState: ReelState = finals.length
+    ? item.provenance?.premiumFallback
+      ? "FALLBACK"
+      : "FINAL"
+    : busy === "render"
+      ? "RUNNING"
+      : previews.length
+        ? "PREVIEW"
+        : "NOT_GENERATED";
+  const generationPhase: GenerationPhase = busy === "render" ? "RUNNING" : "IDLE";
   const video = finals.find((a) => a.kind === "VIDEO");
   const finalImages = finals.filter((a) => a.kind === "IMAGE" && a.metadata?.role !== "cover");
   const isVideo = CONTENT_FORMAT_META[item.format]?.isVideo;
@@ -293,7 +314,7 @@ export function ContentEditor({
       <PageHeader
         eyebrow={
           <Link href={`/app/b/${brandId}/studio`} className="hover:underline">
-            ← Studio
+            ← Your content
           </Link>
         }
         title={item.title}
@@ -891,40 +912,53 @@ export function ContentEditor({
 
         <div className="space-y-4">
           <Card className="overflow-hidden">
-            <div
-              className={cn("bg-black", isVideo ? "aspect-[9/16] max-h-[520px]" : "aspect-square")}
-            >
-              {video ? (
-                <video
-                  src={video.url}
-                  controls
-                  className="h-full w-full object-contain"
-                  poster={finals.find((a) => a.metadata?.role === "cover")?.url}
+            {/*
+              A reel is 9:16, so it is shown 9:16 — by the player that owns every state the
+              pipeline can be in. A still-image format keeps the simple square frame.
+            */}
+            {isVideo ? (
+              <div className="p-4">
+                <ReelPlayer
+                  src={video?.url}
+                  poster={finals.find((a) => a.metadata?.role === "cover")?.url ?? previews[0]?.url}
+                  state={reelState}
+                  durationSec={item.currentVersion?.script?.reduce(
+                    (a, sc) => a + (sc.durationSec || 0),
+                    0,
+                  )}
+                  note={
+                    reelState === "FALLBACK"
+                      ? "Made from your own photos and templates. No premium seconds were used."
+                      : undefined
+                  }
                 />
-              ) : finalImages[0] ? (
-                <img src={finalImages[0].url} alt="" className="h-full w-full object-contain" />
-              ) : previews[0] ? (
-                <img
-                  src={previews[0].url}
-                  alt=""
-                  className="h-full w-full object-contain opacity-90"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-sm text-white/60">
-                  No preview yet
-                </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className="bg-muted aspect-square">
+                {finalImages[0] ? (
+                  <img src={finalImages[0].url} alt="" className="h-full w-full object-contain" />
+                ) : previews[0] ? (
+                  <img
+                    src={previews[0].url}
+                    alt=""
+                    className="h-full w-full object-contain opacity-90"
+                  />
+                ) : (
+                  <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
+                    Not made yet
+                  </div>
+                )}
+              </div>
+            )}
             <CardContent className="space-y-2 pt-3 text-xs">
               {finals.length ? (
                 <div className="flex items-center gap-1 text-emerald-600">
-                  <Check className="size-3.5" /> Final render ready ({finals.length} asset
-                  {finals.length > 1 ? "s" : ""})
+                  <Check className="size-3.5" /> Ready to post
                 </div>
               ) : (
                 <div className="text-muted-foreground">
-                  Showing cheap preview frames. Final render produces{" "}
-                  {isVideo ? "a 1080×1920 MP4" : "1080px images"}.
+                  This is a rough preview. The finished version is{" "}
+                  {isVideo ? "a full-size vertical video" : "full-size images"}.
                 </div>
               )}
               {finalImages.length > 1 ? (
@@ -956,9 +990,23 @@ export function ContentEditor({
             />
           ) : null}
 
-          {/* §25. She approved the idea on the strength of this breakdown; it follows the reel
-              into the editor rather than being left behind on the ideas screen. */}
-          {v?.reelPlan?.segments?.length ? <ReelPlanBreakdown plan={v.reelPlan} /> : null}
+          <GenerationProgress
+            phase={generationPhase}
+            fellBackToTemplate={item.provenance?.premiumFallback ?? false}
+          />
+
+          {/* §25/§2. She approved the idea on the strength of this plan; it follows the reel into
+              the editor as a storyboard rather than being left behind on the ideas screen. */}
+          {v?.reelPlan?.segments?.length ? (
+            <Storyboard
+              segments={v.reelPlan.segments}
+              totalDurationSec={v.reelPlan.totalDurationSec}
+              premiumSeconds={v.reelPlan.premiumSeconds}
+              scenes={v.script}
+              assets={item.assets}
+              demo={demoMode}
+            />
+          ) : null}
 
           {/* §20. The render truthfully falls back when no premium provider answers; saying so is
               the difference between a calm explanation and the owner wondering why her "premium"
