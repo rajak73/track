@@ -12,6 +12,7 @@ const {
   enqueueJob,
   registerRepeatableJobs,
   startInlineScheduler,
+  sweepStrandedJobs,
   SCHEDULES,
 } = await import("@growthos/jobs");
 const { aiStatus } = await import("@growthos/core");
@@ -134,12 +135,25 @@ async function main() {
         lockDuration: 5 * 60_000,
       },
     );
+    // On the worker's own timer, deliberately NOT as a queued job: a sweep that depends on the
+    // queue cannot fix the queue. This is what makes a Redis blip during enqueue self-healing
+    // rather than a Job row that sits QUEUED for ever with nothing to run it.
+    const sweep = setInterval(
+      () => {
+        void sweepStrandedJobs().catch((err) =>
+          logError("stranded-job sweep failed", { error: (err as Error).message }),
+        );
+      },
+      Number(process.env.QUEUE_SWEEP_INTERVAL_MS ?? 5 * 60_000),
+    );
+
     worker.on("completed", (job) => log("job completed", { id: job.id, name: job.name }));
     worker.on("failed", (job, err) =>
       logError("job failed", { id: job?.id, name: job?.name, error: err.message }),
     );
     const shutdown = async () => {
       log("shutting down");
+      clearInterval(sweep);
       health.close();
       await worker.close();
       await connection.quit();

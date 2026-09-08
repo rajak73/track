@@ -13,17 +13,55 @@ export function jobDriver(): JobDriver {
   return "inline";
 }
 
+/** How long a request may spend trying to reach the queue before it gives up. */
+const DISPATCH_TIMEOUT_MS = Number(process.env.QUEUE_DISPATCH_TIMEOUT_MS ?? 10_000);
+
 let bullQueue: Queue | null = null;
 export async function getQueue(): Promise<Queue> {
   if (bullQueue) return bullQueue;
   const { Queue } = await import("bullmq");
   const IORedis = (await import("ioredis")).default;
-  const connection = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: null });
+  // The PRODUCER connection, which lives on the request path. `maxRetriesPerRequest: null` is
+  // required for a BullMQ *worker* and is exactly wrong here: with it, an unreachable Redis made
+  // enqueue retry for ever, so approving an idea did not fail — it hung, and so did the HTTP
+  // request behind it. A producer must fail fast and let the caller decide.
+  const connection = new IORedis(process.env.REDIS_URL!, {
+    maxRetriesPerRequest: 2,
+    enableOfflineQueue: false,
+    connectTimeout: 5_000,
+    // Never let a reconnect storm hold a request open.
+    retryStrategy: (times) => (times > 3 ? null : Math.min(times * 200, 1000)),
+  });
+  // ioredis emits on a dead connection; without a listener this becomes an unhandled error.
+  connection.on("error", (err) => logger.warn("queue connection error", { error: err.message }));
   bullQueue = new Queue("growthos", {
     connection,
     defaultJobOptions: { removeOnComplete: 500, removeOnFail: 1000 },
   });
   return bullQueue;
+}
+
+/** Drops the cached producer so a poisoned connection is not reused. Used on dispatch failure. */
+export function resetJobQueue(): void {
+  const q = bullQueue;
+  bullQueue = null;
+  void q?.close().catch(() => {});
+}
+
+function withTimeout<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms}ms`)), ms);
+    work.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
 }
 
 /**
@@ -68,18 +106,28 @@ export async function enqueueJob<T extends JobType>(
     },
   });
   if (driver === "bullmq") {
-    const q = await getQueue();
-    const bull = await q.add(
-      type,
-      { jobId: job.id },
-      {
-        jobId: job.id,
-        attempts: job.maxAttempts,
-        backoff: { type: "exponential", delay: 5000 },
-        delay: opts.delayMs,
-      },
-    );
-    return prisma.job.update({ where: { id: job.id }, data: { queueJobId: bull.id } });
+    try {
+      return await withTimeout(
+        dispatchToQueue(job, opts.delayMs),
+        DISPATCH_TIMEOUT_MS,
+        "reaching the job queue",
+      );
+    } catch (err) {
+      resetJobQueue();
+      // Redis was unreachable. The Job row already exists, so without this it would sit QUEUED
+      // for ever with nothing to run it: the owner sees an error, her credits may already be
+      // reserved, and when Redis comes back nothing picks the work up. Recording the failure
+      // makes the row match what she was told, and `sweepStrandedJobs()` re-dispatches anything
+      // that was stranded by a blip rather than by a hard failure.
+      await prisma.job.update({
+        where: { id: job.id },
+        data: {
+          status: "QUEUED",
+          error: `Could not reach the job queue: ${err instanceof Error ? err.message : String(err)}`,
+        },
+      });
+      throw err;
+    }
   }
   const run = () => runJobWithRetries(job.id);
   if (opts.wait) {
@@ -89,6 +137,58 @@ export async function enqueueJob<T extends JobType>(
   if (opts.delayMs) setTimeout(() => void run(), opts.delayMs);
   else setImmediate(() => void run());
   return job;
+}
+
+async function dispatchToQueue(job: Job, delayMs?: number): Promise<Job> {
+  const q = await getQueue();
+  const bull = await q.add(
+    job.type,
+    { jobId: job.id },
+    {
+      // Keyed by our own id, so re-dispatching a stranded job is a no-op rather than a duplicate.
+      jobId: job.id,
+      attempts: job.maxAttempts,
+      backoff: { type: "exponential", delay: 5000 },
+      delay: delayMs,
+    },
+  );
+  return prisma.job.update({
+    where: { id: job.id },
+    data: { queueJobId: bull.id, error: null },
+  });
+}
+
+/**
+ * Re-dispatches jobs that were recorded but never reached the queue (§52).
+ *
+ * A Redis blip during enqueue leaves a Job row with no queue entry behind it. BullMQ dedupes on
+ * our job id, so re-adding one that did make it through is harmless — which means this can sweep
+ * on a timer without needing to know which is which.
+ */
+export async function sweepStrandedJobs(olderThanMs = 5 * 60_000): Promise<number> {
+  if (jobDriver() !== "bullmq") return 0;
+  const stranded = await prisma.job.findMany({
+    where: {
+      status: "QUEUED",
+      driver: "bullmq",
+      createdAt: { lt: new Date(Date.now() - olderThanMs) },
+    },
+    take: 100,
+  });
+  let redispatched = 0;
+  for (const job of stranded) {
+    try {
+      await dispatchToQueue(job);
+      redispatched++;
+    } catch (err) {
+      logger.error("could not re-dispatch a stranded job", {
+        jobId: job.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  if (redispatched) logger.info("re-dispatched stranded jobs", { count: redispatched });
+  return redispatched;
 }
 
 /** Runs one attempt. Throws on failure so BullMQ can apply its own retry/backoff. */
