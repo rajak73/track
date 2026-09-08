@@ -32,7 +32,7 @@ test("a booking can wait for payment and be marked paid later, from the lead its
 
   // Record the booking with no payment collected.
   await page.goto(`/app/b/${brandId}/leads`);
-  await waitForHeading(page, /Leads/);
+  await waitForHeading(page, /Customers/);
   await page.getByTestId("record-booking").click();
   await page.getByTestId("booking-reference").fill(reference);
   await page.getByTestId("lookup-reference").click();

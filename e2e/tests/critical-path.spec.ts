@@ -46,13 +46,13 @@ test.describe.serial("critical path", () => {
     brandId = page.url().match(/\/app\/b\/([^/?]+)/)![1]!;
 
     await page.goto(`/app/b/${brandId}/brain`);
-    await waitForHeading(page, "Brand Brain");
+    await waitForHeading(page, "Your business");
   });
 
   test("trend feed shows scored trends with brand fit", async ({ page }) => {
     await demoLogin(page);
     await page.goto(`/app/b/${brandId}/trends`);
-    await waitForHeading(page, "Trend discovery");
+    await waitForHeading(page, /What.s trending/);
     const cards = page.locator('a[href*="/trends/"]');
     await expect(cards.first()).toBeVisible();
     expect(await cards.count()).toBeGreaterThan(5);
@@ -65,7 +65,7 @@ test.describe.serial("critical path", () => {
   test("swipe: reject with reason, then approve → preview generated", async ({ page }) => {
     await demoLogin(page);
     await page.goto(`/app/b/${brandId}/opportunities`);
-    await waitForHeading(page, "Blitz mode");
+    await waitForHeading(page, "Ideas for you");
     const card = page.getByTestId("blitz-card");
     if (!(await card.isVisible().catch(() => false))) {
       await page.getByTestId("generate-opportunities").click();
@@ -168,7 +168,7 @@ test.describe.serial("critical path", () => {
     await expect(page.getByText("Revenue recorded and attributed")).toBeVisible();
     await expect(page.getByText("₹2,499").first()).toBeVisible();
     await page.goto(`/app/b/${brandId}/analytics`);
-    await waitForHeading(page, "Analytics");
+    await waitForHeading(page, "Performance");
     await expect(page.getByText("Leads per post")).toBeVisible();
     await expect(page.locator("text=₹2,499").first()).toBeVisible();
     await page.goto(`/app/b/${brandId}`);

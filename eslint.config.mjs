@@ -17,6 +17,8 @@ export default tseslint.config(
       "packages/db/prisma/migrations/**",
       "**/*.d.ts",
       "next-env.d.ts",
+      // Throwaway local scripts (screenshot capture during UI work). Gitignored too.
+      "*-tmp.mjs",
     ],
   },
   js.configs.recommended,

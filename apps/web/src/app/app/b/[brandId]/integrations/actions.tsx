@@ -145,7 +145,7 @@ export function WhatsAppPanel({
         json: { toNumber: number || undefined },
       });
       toast[r.sent ? "success" : "warning"](
-        r.sent ? "Digest sent" : "No proposed ideas to send — generate some in Blitz first",
+        r.sent ? "Digest sent" : "No ideas waiting — generate some first",
       );
       router.refresh();
     } catch (e) {

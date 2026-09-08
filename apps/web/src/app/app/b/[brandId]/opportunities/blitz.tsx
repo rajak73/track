@@ -370,31 +370,44 @@ export function Blitz({
                 </div>
                 <p className="text-muted-foreground mt-2 text-sm">{current.reason}</p>
                 <p className="mt-2 text-sm">{current.explanation}</p>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="bg-muted rounded-md p-2">
-                    <div className="text-lg font-semibold">
-                      {Math.round(current.confidence * 100)}%
-                    </div>
-                    <div className="text-muted-foreground">confidence</div>
-                  </div>
-                  <div className="bg-muted rounded-md p-2">
-                    <div className="text-lg font-semibold">
-                      {Math.round(current.commercialRelevance * 100)}
-                    </div>
-                    <div className="text-muted-foreground">commercial</div>
-                  </div>
-                  <div className="bg-muted rounded-md p-2">
-                    <div className="text-lg font-semibold">
-                      {Math.round(
-                        Number((current.scoreBreakdown.recommendationScore as number) ?? 0),
-                      )}
-                    </div>
-                    <div className="text-muted-foreground">rec. score</div>
-                  </div>
+                {/*
+                  §40. This used to read "40% confidence · 45 commercial · 59 rec. score". Those
+                  are our numbers for our benefit; a salon owner deciding whether to make a reel
+                  cannot act on any of them. The judgement comes first in words, and the numbers
+                  stay available underneath for anyone who wants them.
+                */}
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <SignalChip {...fitSignal(current.confidence)} />
+                  <SignalChip {...commercialSignal(current.commercialRelevance)} />
                 </div>
+                <details className="group mt-2.5">
+                  <summary className="text-muted-foreground cursor-pointer list-none text-xs hover:underline">
+                    See the numbers behind this
+                  </summary>
+                  <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="bg-muted rounded-md p-2">
+                      <div className="font-semibold">{Math.round(current.confidence * 100)}%</div>
+                      <div className="text-muted-foreground">evidence</div>
+                    </div>
+                    <div className="bg-muted rounded-md p-2">
+                      <div className="font-semibold">
+                        {Math.round(current.commercialRelevance * 100)}
+                      </div>
+                      <div className="text-muted-foreground">commercial</div>
+                    </div>
+                    <div className="bg-muted rounded-md p-2">
+                      <div className="font-semibold">
+                        {Math.round(
+                          Number((current.scoreBreakdown.recommendationScore as number) ?? 0),
+                        )}
+                      </div>
+                      <div className="text-muted-foreground">overall</div>
+                    </div>
+                  </div>
+                </details>
                 {Array.isArray(current.scoreBreakdown.routing) ? (
                   <div className="text-muted-foreground mt-3 rounded-md border border-dashed p-2 text-xs">
-                    <b className="text-foreground">Creative router:</b>{" "}
+                    <b className="text-foreground">How it will be made:</b>{" "}
                     {(current.scoreBreakdown.routing as string[]).join(" · ")}
                   </div>
                 ) : null}
@@ -650,4 +663,33 @@ function EditForm({
       </Button>
     </div>
   );
+}
+
+/**
+ * A number turned into a judgement (§40).
+ *
+ * The thresholds are deliberately coarse. Precision here would be false — the underlying score is
+ * a blend of signals with its own error bars — and "Strong fit" is what the owner is actually
+ * being told.
+ */
+function fitSignal(confidence: number): { label: string; tone: "strong" | "fair" | "weak" } {
+  if (confidence >= 0.6) return { label: "Strong fit for you", tone: "strong" };
+  if (confidence >= 0.35) return { label: "Reasonable fit", tone: "fair" };
+  return { label: "Worth a try", tone: "weak" };
+}
+
+function commercialSignal(relevance: number): { label: string; tone: "strong" | "fair" | "weak" } {
+  if (relevance >= 0.55) return { label: "People buy from this", tone: "strong" };
+  if (relevance >= 0.3) return { label: "Builds interest", tone: "fair" };
+  return { label: "Mostly reach", tone: "weak" };
+}
+
+function SignalChip({ label, tone }: { label: string; tone: "strong" | "fair" | "weak" }) {
+  const cls =
+    tone === "strong"
+      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+      : tone === "fair"
+        ? "bg-primary/10 text-primary"
+        : "bg-muted text-muted-foreground";
+  return <span className={`rounded-md px-2 py-1 text-xs font-medium ${cls}`}>{label}</span>;
 }

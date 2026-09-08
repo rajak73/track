@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { labelize, formatDateTime, timeAgo } from "@/lib/format";
 import { StudioFilters } from "./filters";
 
-export const metadata = { title: "Content Studio" };
+export const metadata = { title: "Content" };
 
 export default async function StudioPage({
   params,
@@ -47,12 +47,12 @@ export default async function StudioPage({
   return (
     <div>
       <PageHeader
-        title="Content Studio"
+        title="Your content"
         description="Every version is kept. Edit hooks, captions, scripts and CTAs; localize; regenerate parts; approve; schedule."
         actions={
           <Button asChild variant="outline">
             <Link href={`/app/b/${brandId}/opportunities`}>
-              <Wand2 /> New from Blitz
+              <Wand2 /> New from an idea
             </Link>
           </Button>
         }
@@ -62,10 +62,10 @@ export default async function StudioPage({
         <EmptyState
           icon={<Wand2 />}
           title="No content yet"
-          description="Approve an opportunity in Blitz to generate your first preview."
+          description="Approve an idea and we will make your first preview."
           action={
             <Button asChild>
-              <Link href={`/app/b/${brandId}/opportunities`}>Go to Blitz</Link>
+              <Link href={`/app/b/${brandId}/opportunities`}>See today&apos;s ideas</Link>
             </Button>
           }
         />

@@ -70,7 +70,7 @@ test.describe.serial("export-first pilot dry run", () => {
   test("2. her trend feed is scored before she ever opens it", async ({ page }) => {
     await ownerLogin(page);
     await page.goto(`/app/b/${brandId}/trends`);
-    await waitForHeading(page, "Trend discovery");
+    await waitForHeading(page, /What.s trending/);
     // The failure this guards: a brand created a second ago showing a wall of "not yet scored".
     await expect(page.getByText(/Brand fit \d+/).first()).toBeVisible({ timeout: 60_000 });
   });
@@ -78,7 +78,7 @@ test.describe.serial("export-first pilot dry run", () => {
   test("3. she gets ideas, and approving one produces a preview", async ({ page }) => {
     await ownerLogin(page);
     await page.goto(`/app/b/${brandId}/opportunities`);
-    await waitForHeading(page, "Blitz mode");
+    await waitForHeading(page, "Ideas for you");
     const card = page.getByTestId("blitz-card");
     if (!(await card.isVisible().catch(() => false))) {
       await page.getByTestId("generate-opportunities").click();
@@ -146,7 +146,7 @@ test.describe.serial("export-first pilot dry run", () => {
   }) => {
     await ownerLogin(page);
     await page.goto(`/app/b/${brandId}/leads`);
-    await waitForHeading(page, /Leads/);
+    await waitForHeading(page, /Customers/);
     await page.getByTestId("record-booking").click();
     await page.getByTestId("booking-reference").fill(bookingReference);
     await page.getByTestId("lookup-reference").click();
@@ -186,7 +186,7 @@ test.describe.serial("export-first pilot dry run", () => {
     )![1]!;
 
     await page.goto(`/app/b/${demoBrandId}/leads`);
-    await waitForHeading(page, /Leads/);
+    await waitForHeading(page, /Customers/);
     await page.getByTestId("record-booking").click();
     await page.getByTestId("booking-reference").fill(reference);
     await page.getByTestId("lookup-reference").click();

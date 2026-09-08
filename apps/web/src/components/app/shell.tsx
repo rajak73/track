@@ -27,6 +27,7 @@ import {
   UsersRound,
   Wand2,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
@@ -60,19 +61,49 @@ export interface ShellOrg {
   type: string;
 }
 
-const BRAND_NAV = [
-  { href: "", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/brain", label: "Brand Brain", icon: Brain },
-  { href: "/setup", label: "__SETUP__", icon: Scissors },
-  { href: "/trends", label: "Trends", icon: Flame },
-  { href: "/competitors", label: "Competitors", icon: Swords },
-  { href: "/opportunities", label: "Blitz", icon: Sparkles },
-  { href: "/studio", label: "Studio", icon: Wand2 },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/leads", label: "Leads", icon: UsersRound },
-  { href: "/revenue", label: "Revenue", icon: IndianRupee },
-  { href: "/integrations", label: "Integrations", icon: Plug },
+/**
+ * Grouped by what the owner is trying to do, and named in her words (§32).
+ *
+ * This was a flat list of twelve, several of them our names for our modules rather than hers:
+ * "Blitz" is where ideas are, "Studio" is where content is, "Brand Brain" is her own business
+ * profile, "Integrations" is which things are connected. A salon owner opening this for the first
+ * time could not tell which four she needs daily and which eight she may never touch.
+ *
+ * The routes are unchanged — only the labels and the order they are presented in.
+ */
+const BRAND_NAV: { group: string; items: { href: string; label: string; icon: LucideIcon }[] }[] = [
+  {
+    group: "Every day",
+    items: [
+      { href: "", label: "Home", icon: LayoutDashboard },
+      { href: "/opportunities", label: "Ideas", icon: Sparkles },
+      { href: "/studio", label: "Content", icon: Wand2 },
+      { href: "/calendar", label: "Schedule", icon: CalendarDays },
+    ],
+  },
+  {
+    group: "Customers & money",
+    items: [
+      { href: "/leads", label: "Customers", icon: UsersRound },
+      { href: "/revenue", label: "Revenue", icon: IndianRupee },
+      { href: "/analytics", label: "Performance", icon: BarChart3 },
+    ],
+  },
+  {
+    group: "Your business",
+    items: [
+      { href: "/brain", label: "Business profile", icon: Brain },
+      { href: "/setup", label: "__SETUP__", icon: Scissors },
+      { href: "/integrations", label: "Connections", icon: Plug },
+    ],
+  },
+  {
+    group: "Explore",
+    items: [
+      { href: "/trends", label: "What's trending", icon: Flame },
+      { href: "/competitors", label: "Others in your trade", icon: Swords },
+    ],
+  },
 ];
 
 const ORG_NAV = [
@@ -125,42 +156,45 @@ export function AppShell({
 
   const nav = (
     <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-4 text-sm">
-      {activeBrand && base ? (
-        <div>
-          <div className="text-muted-foreground mb-2 px-2 text-[11px] font-semibold uppercase tracking-wider">
-            {activeBrand.name}
-          </div>
-          <ul className="space-y-0.5">
-            {BRAND_NAV.map((item) => {
-              const label =
-                item.label === "__SETUP__"
-                  ? verticalLabels(activeBrand?.vertical).setupLabel
-                  : item.label;
-              const href = `${base}${item.href}`;
-              const active = item.href === "" ? pathname === base : pathname.startsWith(href);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={href}
-                    onClick={() => setOpen(false)}
-                    className={cn(
-                      "flex items-center gap-2.5 rounded-lg px-2.5 py-2 font-medium transition-colors",
-                      active
-                        ? "bg-primary/10 text-primary"
-                        : "text-foreground/80 hover:bg-accent hover:text-foreground",
-                    )}
-                  >
-                    <item.icon className="size-4" /> {label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
+      {activeBrand && base
+        ? BRAND_NAV.map((section) => (
+            <div key={section.group}>
+              <div className="text-muted-foreground mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider">
+                {section.group}
+              </div>
+              <ul className="space-y-0.5">
+                {section.items.map((item) => {
+                  const label =
+                    item.label === "__SETUP__"
+                      ? verticalLabels(activeBrand?.vertical).setupLabel
+                      : item.label;
+                  const href = `${base}${item.href}`;
+                  const active = item.href === "" ? pathname === base : pathname.startsWith(href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={href}
+                        onClick={() => setOpen(false)}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex items-center gap-2.5 rounded-lg px-2.5 py-2 font-medium transition-colors",
+                          active
+                            ? "bg-primary/10 text-primary"
+                            : "text-foreground/80 hover:bg-accent hover:text-foreground",
+                        )}
+                      >
+                        <item.icon className="size-4" /> {label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))
+        : null}
       <div>
-        <div className="text-muted-foreground mb-2 px-2 text-[11px] font-semibold uppercase tracking-wider">
-          {org?.name ?? "Workspace"}
+        <div className="text-muted-foreground mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider">
+          Account
         </div>
         <ul className="space-y-0.5">
           {ORG_NAV.map((item) => (

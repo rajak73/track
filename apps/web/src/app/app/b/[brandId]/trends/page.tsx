@@ -32,7 +32,7 @@ export default async function TrendsPage({
   return (
     <div>
       <PageHeader
-        title="Trend discovery"
+        title="What's trending"
         description="Scored transparently: velocity, freshness, engagement, niche & regional relevance, commercial intent, adaptability, brand safety, minus saturation. Brand fit is computed per brand."
       />
       <TrendToolbar brandId={brandId} current={sp} />

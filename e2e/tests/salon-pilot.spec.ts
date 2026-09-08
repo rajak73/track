@@ -40,7 +40,7 @@ test.describe.serial("salon pilot", () => {
   }) => {
     await demoLogin(page);
     await page.goto(`/app/b/${brandId}/trends`);
-    await waitForHeading(page, "Trend discovery");
+    await waitForHeading(page, /What.s trending/);
     // The demo baseline is invented, so it must carry the simulated chip — never the curated one,
     // which tells the owner a human verified a post that really happened.
     await expect(page.getByTestId("provenance-SYNTHETIC").first()).toBeVisible();
@@ -59,7 +59,7 @@ test.describe.serial("salon pilot", () => {
   test("BR-011: the Blitz card shows how the 30s Reel is composed", async ({ page }) => {
     await demoLogin(page);
     await page.goto(`/app/b/${brandId}/opportunities`);
-    await waitForHeading(page, "Blitz mode");
+    await waitForHeading(page, "Ideas for you");
     const card = page.getByTestId("blitz-card");
     if (!(await card.isVisible().catch(() => false))) {
       await page.getByTestId("generate-opportunities").click();
