@@ -312,7 +312,7 @@ const OWNER_WHAT: Record<string, string> = {
   trends_youtube: "Finds what is trending in India right now.",
   publishing_instagram: "Posts your reels to Instagram for you.",
   publishing_youtube: "Posts your reels to YouTube for you.",
-  whatsapp_clicks: "Tracks which customers came from which post.",
+  whatsapp_click: "Tracks which customers came from which post.",
   whatsapp_cloud: "Sends you a daily WhatsApp with ideas to approve.",
   payments: "Takes subscription payments and confirms them automatically.",
   storage: "Stores your photos, videos and finished reels.",
