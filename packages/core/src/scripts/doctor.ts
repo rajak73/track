@@ -124,6 +124,24 @@ if (!redisUrl) {
   );
 }
 
+// ---- configuration ----------------------------------------------------------------------
+// The same validation the web and worker entrypoints boot against, so a half-configured
+// provider is found here rather than at deploy time. Blockers and warnings are written by
+// validateConfig() and never contain a value.
+try {
+  const { validateConfig, describeConfig, currentEnvironment } = await import("@growthos/shared");
+  const report = validateConfig();
+  add(
+    report.ok ? "OK" : "FAIL",
+    `Config (${currentEnvironment()})`,
+    report.ok ? describeConfig(report) : `${report.blockers.length} blocker(s)`,
+  );
+  for (const b of report.blockers) add("FAIL", "Config blocker", b);
+  for (const w of report.warnings) add("WARN", "Config warning", w);
+} catch (err) {
+  add("WARN", "Config", `could not validate: ${(err as Error).message}`);
+}
+
 // ---- providers --------------------------------------------------------------------------
 try {
   const { getProviderHealth } = await import("../provider-health");

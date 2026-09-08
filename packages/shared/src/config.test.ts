@@ -15,6 +15,12 @@ const prod = {
   DATABASE_URL: "postgresql://u:p@db.internal:5432/growthos_prod",
   DEMO_MODE: "false",
   STORAGE_DRIVER: "s3",
+  // A "fully configured" production fixture that named the driver and nothing else was how the
+  // half-configured-storage hole survived: the config it asserted as healthy is the config that
+  // silently writes every rendered reel to a container's local disk.
+  S3_BUCKET: "growthos-prod",
+  S3_ACCESS_KEY_ID: "x",
+  S3_SECRET_ACCESS_KEY: "x",
   JOB_DRIVER: "bullmq",
   REDIS_URL: "redis://redis:6379",
   TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
@@ -55,6 +61,68 @@ describe("§4 configuration validation", () => {
   it("accepts a fully configured production environment", () => {
     const r = validateConfig(prod);
     expect(r.ok, r.blockers.join("; ")).toBe(true);
+  });
+});
+
+/**
+ * §5. Half a provider is worse than none: it passes a key-presence check, reads as configured on
+ * every status board, and then does nothing at the moment it is needed.
+ */
+describe("§5 half-configured providers", () => {
+  it("refuses to call storage configured when only the driver is named", () => {
+    const r = validateConfig({
+      ...prod,
+      S3_BUCKET: "",
+      S3_ACCESS_KEY_ID: "",
+      S3_SECRET_ACCESS_KEY: "",
+    });
+    expect(r.ok).toBe(false);
+    expect(r.blockers.join(" ")).toMatch(/falls back to local disk/);
+  });
+
+  it("catches a bucket with no credentials", () => {
+    const r = validateConfig({ ...prod, S3_ACCESS_KEY_ID: "", S3_SECRET_ACCESS_KEY: "" });
+    expect(r.blockers.join(" ")).toMatch(/Object storage is half configured/);
+  });
+
+  it("catches an email key with no sender", () => {
+    const r = validateConfig({ ...base, RESEND_API_KEY: "re_x" });
+    // Not a boot blocker in development, but it must be said out loud.
+    expect(r.warnings.join(" ")).toMatch(/Transactional email is half configured.*EMAIL_FROM/);
+  });
+
+  it("catches a Razorpay key that cannot verify its own webhook", () => {
+    const r = validateConfig({ ...prod, RAZORPAY_KEY_ID: "rzp_test_x", RAZORPAY_KEY_SECRET: "x" });
+    expect(r.blockers.join(" ")).toMatch(/RAZORPAY_WEBHOOK_SECRET/);
+  });
+
+  it("does not confuse WhatsApp Cloud messaging with tracked click attribution", () => {
+    const r = validateConfig({ ...base, WHATSAPP_ACCESS_TOKEN: "x" });
+    const msg = r.warnings.join(" ");
+    expect(msg).toMatch(/WhatsApp Cloud messaging is half configured/);
+    expect(msg).toMatch(/click attribution does not use any of these/);
+  });
+
+  it("says so when S3 credentials exist but the driver is not switched on", () => {
+    const r = validateConfig({
+      ...base,
+      S3_BUCKET: "b",
+      S3_ACCESS_KEY_ID: "x",
+      S3_SECRET_ACCESS_KEY: "x",
+    });
+    expect(r.ok).toBe(true);
+    expect(r.warnings.join(" ")).toMatch(/STORAGE_DRIVER is not s3/);
+  });
+
+  it("stays quiet when a provider is simply absent", () => {
+    const r = validateConfig(base);
+    expect(r.warnings.join(" ")).not.toMatch(/half configured/);
+  });
+
+  it("still never echoes a secret while complaining", () => {
+    const secret = "rzp_test_do_not_log_this_value";
+    const r = validateConfig({ ...prod, RAZORPAY_KEY_ID: secret, RAZORPAY_KEY_SECRET: "x" });
+    expect(JSON.stringify(r)).not.toContain(secret);
   });
 });
 

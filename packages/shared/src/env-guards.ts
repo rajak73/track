@@ -74,64 +74,15 @@ export function assertSeedAllowed(env: NodeJS.ProcessEnv = process.env): void {
   }
 }
 
-export interface EnvironmentAudit {
-  environment: Environment;
-  productionLike: boolean;
-  demoMode: boolean;
-  realCustomerModeEnvAllows: boolean;
-  storageDriver: string;
-  jobDriver: string;
-  warnings: string[];
-  blockers: string[];
-}
-
-/** Deployment readiness audit surfaced in Admin (BRD §35). */
-export function auditEnvironment(env: NodeJS.ProcessEnv = process.env): EnvironmentAudit {
-  const environment = currentEnvironment(env);
-  const productionLike = isProductionLike(env);
-  const demoMode = (env.DEMO_MODE ?? "true") !== "false";
-  const storageDriver = env.STORAGE_DRIVER === "s3" ? "s3" : "local";
-  const jobDriver = env.JOB_DRIVER === "bullmq" && env.REDIS_URL ? "bullmq" : "inline";
-  const warnings: string[] = [];
-  const blockers: string[] = [];
-
-  if (productionLike && demoMode)
-    blockers.push(
-      "DEMO_MODE is on in a production-like environment — demo data and the demo login are exposed.",
-    );
-  if (productionLike && storageDriver === "local")
-    blockers.push(
-      "Local disk storage in production: rendered media will not survive a restart or scale beyond one instance.",
-    );
-  if (productionLike && !env.TOKEN_ENCRYPTION_KEY)
-    blockers.push(
-      "TOKEN_ENCRYPTION_KEY is not set — social tokens fall back to a key derived from AUTH_SECRET.",
-    );
-  if (productionLike && !env.WEBHOOK_SHARED_SECRET)
-    warnings.push(
-      "WEBHOOK_SHARED_SECRET is unset — inbound lead/revenue webhooks will reject everything.",
-    );
-  if (productionLike && jobDriver === "inline")
-    warnings.push(
-      "Jobs run inline in the web process. Fine for a small pilot; run the worker with Redis for headroom.",
-    );
-  if (!productionLike && looksLikeProductionDatabase(env.DATABASE_URL))
-    blockers.push(
-      "DATABASE_URL looks like production but the environment is not marked production.",
-    );
-  if ((env.REAL_CUSTOMER_MODE ?? "false") === "true" && demoMode)
-    warnings.push(
-      "REAL_CUSTOMER_MODE and DEMO_MODE are both on — demo and real data would share one deployment.",
-    );
-
-  return {
-    environment,
-    productionLike,
-    demoMode,
-    realCustomerModeEnvAllows: (env.REAL_CUSTOMER_MODE ?? "false").toLowerCase() === "true",
-    storageDriver,
-    jobDriver,
-    warnings,
-    blockers,
-  };
-}
+/*
+ * `auditEnvironment()` used to live here: a second, hand-maintained derivation of "is this
+ * deployment safe" that had already drifted from the one that enforces it. It called inline jobs
+ * in production a warning where `validateConfig()` calls it a blocker, and it reported a clean
+ * bill of health for STORAGE_DRIVER=s3 with no bucket and no credentials — the exact
+ * configuration that silently writes every rendered reel to a container's local disk. Its own
+ * unit test asserted that as correct.
+ *
+ * There is one derivation now: `validateConfig()` in config.ts, which both the boot guard and any
+ * status surface read. Deleting the duplicate was the fix; keeping two and correcting the second
+ * would only have reset the clock on the next drift.
+ */
