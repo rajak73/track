@@ -54,8 +54,8 @@ interface Line {
   source: string;
 }
 
-function monthlyLines(): Line[] {
-  const m = MONTHLY_MIX;
+function monthlyLines(mix: typeof MONTHLY_MIX = MONTHLY_MIX): Line[] {
+  const m = mix;
   const pieces = m.reels + m.carousels + m.images;
   const attempts = pieces * m.previewsPerPiece;
 
@@ -119,6 +119,11 @@ function monthlyLines(): Line[] {
 }
 
 /** Premium video cost alone, used to show how much of COGS it represents. */
+/** Total AI + media USD for one salon-month under a given content mix. */
+function costFor(mix: typeof MONTHLY_MIX): { usd: number } {
+  return { usd: monthlyLines(mix).reduce((a, l) => a + l.usd, 0) };
+}
+
 function videoUsd(): number {
   const m = MONTHLY_MIX;
   return m.reels * m.premiumSecondsPerReel * priceOf(VIDEO_MODEL, "per_video_second")!.usd;
@@ -162,7 +167,18 @@ function main() {
   const labourMin = Number(process.env.LABOUR_MIN_PER_SALON ?? 60);
   const labourRateInrPerHour = Number(process.env.LABOUR_INR_PER_HOUR ?? 400);
   const labourInr = (labourMin / 60) * labourRateInrPerHour;
-  for (const price of [DEFAULT_PILOT_PRICE_INR, 1999, PLANS.BUSINESS.priceInrMonthly]) {
+  // §38. Every price point under consideration, not only the ones we like the look of. Media/AI
+  // gross margin is shown separately from support labour on purpose: burying an hour of a
+  // founder's time inside "COGS" is how a plan comes to look profitable at a price that is not.
+  const PRICE_POINTS = [
+    999,
+    DEFAULT_PILOT_PRICE_INR,
+    1999,
+    PLANS.BUSINESS.priceInrMonthly,
+    4999,
+    5999,
+  ].filter((v, i, a) => a.indexOf(v) === i);
+  for (const price of PRICE_POINTS.sort((a, b) => a - b)) {
     const grossBeforeLabour = price - cogsInr;
     const grossAfterLabour = grossBeforeLabour - labourInr;
     console.log(
@@ -171,6 +187,25 @@ function main() {
   }
   console.log(
     `  Support assumption: ${labourMin} min/salon/month at ${fmt(labourRateInrPerHour)}/hour — an INPUT, not a measurement.`,
+  );
+
+  // §37. Content volume is the lever that actually moves COGS, because premium video dominates it.
+  console.log("\nCOGS BY CONTENT VOLUME (one salon, per month)");
+  console.log("  reels   premium s   AI+media COGS   at ₹1,499     at ₹2,499     at ₹4,999");
+  for (const reels of [10, 20, 50]) {
+    const scaled = costFor({ ...MONTHLY_MIX, reels });
+    const c = round(scaled.usd * USD_TO_INR, 0);
+    const premium = reels * MONTHLY_MIX.premiumSecondsPerReel;
+    const margin = (price: number) => {
+      const g = price - c;
+      return `${fmt(g).padStart(8)} (${String(round((g / price) * 100, 0)).padStart(3)}%)`;
+    };
+    console.log(
+      `  ${String(reels).padStart(5)}   ${String(premium + "s").padStart(9)}   ${fmt(c).padStart(13)}   ${margin(1499)}  ${margin(2499)}  ${margin(4999)}`,
+    );
+  }
+  console.log(
+    "  Negative margin means the plan's price does not cover its own premium video at that volume.",
   );
 
   console.log("\nPLAN COVERAGE (the pilot sits on the Business plan)");
