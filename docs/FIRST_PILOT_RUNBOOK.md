@@ -22,6 +22,20 @@ Two things are true today and you should say them out loud rather than discover 
 Run `pnpm doctor`. It prints the environment, the config state and every provider's real state in
 one screen. If anything says FAIL, fix that before anything else.
 
+The credentials to obtain, in the order that unblocks the most, are in
+[FOUNDER_CREDENTIAL_CHECKLIST.md](FOUNDER_CREDENTIAL_CHECKLIST.md). Five things are genuinely
+required: object storage, a staging host, a language model, email, and fal.ai **only if** you are
+selling premium video.
+
+### A constraint you will meet on day one
+
+Signing a salon up creates a real organization, not a demo one — so the server-side legal gate
+refuses to store her customers' names and phone numbers until counsel has approved every artefact.
+The refusal is visible, not silent.
+
+Until that approval exists, rehearse the attribution half of the loop on the **demo** workspace.
+The content half — setup, ideas, generation, export — works on a real account today.
+
 ## 1. Switch the providers on
 
 Follow [PROVIDER_ACTIVATION.md](PROVIDER_ACTIVATION.md) in its order — storage, email, LLM, then
@@ -111,9 +125,14 @@ it.
 | Did the click persist? | The post's **What this earned** screen, and the salon's row in `/admin/pilot`. Clicks are recorded before the redirect, so a click that reached us is recorded even if she never came back. |
 | Which content did the enquiry come from? | Leads list — each row links to the piece of content it was attributed to. |
 | Why is a provider unavailable? | `/admin` → Provider health, and `pnpm doctor` for the same truth with the config reasons attached. |
+| She is locked out of her account | `/admin` → **Customer account recovery**. Issues a single-use link valid for an hour; hand it over on her WhatsApp number, never unverified email. |
 | Is the queue draining? | `/admin` → Jobs (anything stuck QUEUED), and the worker's `/health/ready`. A blip self-heals within five minutes; a job stranded longer than that is re-dispatched automatically. |
 
 Never read a raw provider error to a customer. The job error text is for you.
+
+For the situations you will actually meet — she forgot her password, the WhatsApp link is wrong,
+she has no usable photos, a generation failed, a booking is still unpaid — the answers are in
+[PILOT_SUPPORT_PLAYBOOK.md](PILOT_SUPPORT_PLAYBOOK.md). Nothing in it needs a code change.
 
 ## 7. What to do if a provider dies mid-pilot
 
