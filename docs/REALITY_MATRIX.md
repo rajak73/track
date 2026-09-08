@@ -81,6 +81,28 @@ row) and in the UI (provenance badges, simulated-data banners).
 | Cohort priors when data is thin | `SYNTHETIC` — static industry constants, **not** derived from other customers | Explanation always discloses "cohort benchmarks" |
 | Cross-customer benchmarks | **Not built.** OD-08 defaults to no cross-customer data use | No code path aggregates across organizations |
 
+## Provider activation state — the one table to read first
+
+Checked at the end of the provider-activation phase. **No external provider credential exists in
+this repository**, so nothing below could be activated; each row says what it would become and
+how to prove it. `pnpm doctor` prints the live version.
+
+| Provider | Today | With credentials | Proof command |
+|---|---|---|---|
+| Object storage | `NOT_CONFIGURED` → local disk (`DEGRADED`) | `LIVE` (S3 / R2) | `pnpm smoke:provider:storage` |
+| Transactional email | `NOT_CONFIGURED` | `LIVE` (Resend or Postmark, **plus `EMAIL_FROM`**) | `pnpm smoke:provider:email` |
+| LLM | `MOCK` | `LIVE` (Anthropic preferred, OpenAI fallback) | `pnpm smoke:provider:llm` |
+| Premium video / images | `MOCK` | `LIVE` (fal.ai) | `pnpm smoke:provider:fal` |
+| YouTube trend data | `NOT_CONFIGURED` | `LIVE` | `pnpm smoke:provider:youtube` |
+| Razorpay | `MOCK` | `SANDBOX` (test keys; live refused outside production) | `pnpm smoke:provider:razorpay` |
+| Sarvam (Indic TTS/translation) | `MOCK` | `LIVE` | `pnpm smoke:provider:sarvam` |
+| Instagram publishing | `BLOCKED_EXTERNAL` | Needs App Review **and** an OAuth flow that does not exist yet | — |
+| WhatsApp **click attribution** | **`LIVE`** | unchanged — needs no credential | covered by E2E |
+| WhatsApp Cloud messaging | `MOCK` | `LIVE` | — |
+
+A smoke target that prints `SKIPPED` has not been run. Nothing in this table may be moved to
+`LIVE` on the strength of a key existing — only on a passing smoke run.
+
 ## Operations and compliance
 
 | Capability | Class today | Notes |
@@ -92,6 +114,11 @@ row) and in the UI (provenance badges, simulated-data banners).
 | Environment guards | **`REAL`** | Blocks seeding/resetting production |
 | Legal compliance | **`BLOCKED_EXTERNAL`** | Six drafts exist under `legal/DRAFT_*.md`, each marked "DRAFT — REQUIRES LEGAL REVIEW". The gate refuses to open until every one is marked approved by named counsel; an operator's own acknowledgement is not accepted |
 | Provider health | **`REAL`** | `getProviderHealth()` reports one of `NOT_CONFIGURED / MOCK / SANDBOX / LIVE / DEGRADED / ERROR / BLOCKED_EXTERNAL` per capability, surfaced in `/admin`. Nothing is reported live without a configured credential |
+| Configuration validation | **`REAL`** | One derivation, `validateConfig()`, shared by the boot guard, `pnpm doctor` and any status surface. Refuses half-configured providers rather than letting them read as configured and do nothing |
+| Liveness / readiness | **`REAL`** | Web and worker both serve `/health/live` and `/health/ready`. Readiness covers database, storage and — when Redis is the driver — the queue. Unconfigured and externally blocked providers are listed as `degraded` and never fail the probe |
+| Job queue | **`REAL`** | Proven against a real worker process by `pnpm check:queue`: enqueue → consume, failure recorded with attempts, idempotent replay, operator visibility |
+| Backup and restore | **`REAL`** for the database, **untested** for object storage | `pnpm check:backup` dumps, restores into a throwaway database and compares row counts plus attribution integrity. Object-storage recovery has never been exercised because no object storage exists |
+| Pilot activation gate | **`REAL`** | `getPilotActivationReadiness()` — twelve items derived from stored state. Items only a human can establish are marked and never auto-pass |
 
 
 ---
