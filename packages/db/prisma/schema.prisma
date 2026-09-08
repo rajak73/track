@@ -166,6 +166,10 @@ model Organization {
   type      OrgType  @default(BRAND)
   timezone  String   @default("Asia/Kolkata")
   isDemo    Boolean  @default(false)
+  /// Premium seconds bought in credit packs that have already been rendered with. Purchased
+  /// seconds are paid for outright, so unlike the monthly plan allowance they must survive a
+  /// plan change and a period roll; the only thing that reduces them is using them.
+  premiumSecondsPurchasedUsed Float @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -348,6 +352,9 @@ model BrandBrain {
   verticalFields       Json     @default("{}")
   claims               Json     @default("[]") // user-supplied testimonials/claims [{text, author, verified}]
   sources              Json     @default("[]") // [{type, ref, extractedAt, provider}]
+  /// Fields a model filled in that the owner has not confirmed. Content is written from this
+  /// record, so "the AI guessed it" and "she told us" must never look the same (pilot UX §22).
+  aiSuggestedFields    String[] @default([])
   completeness         Int      @default(0) // 0..100
   aiDisclosureEnabled  Boolean  @default(true)
   createdAt            DateTime @default(now())
@@ -1212,6 +1219,9 @@ model ContentPerformanceRecord {
   publishHourLocal   Int
   publishWeekday     Int
   objective          String
+  /// Where the reach numbers came from. A mock publisher invents views; those must never be
+  /// summed into what a real business is told its content achieved (pilot UX §18).
+  sourceClass        DataSourceClass @default(MOCK)
   views              Int      @default(0)
   watchTimeSec       Int      @default(0)
   likes              Int      @default(0)
@@ -1237,6 +1247,7 @@ model ContentPerformanceRecord {
   publication        Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
 
   @@index([brandId, publishedAt])
+  @@index([brandId, sourceClass])
   @@index([industry, language, contentFormat])
   @@index([vertical, city, language])
   @@index([organizationId])
