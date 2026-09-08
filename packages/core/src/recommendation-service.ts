@@ -1,4 +1,5 @@
 import { prisma, type Prisma } from "@growthos/db";
+import { isClaimSafe } from "@growthos/shared";
 import {
   computeSignals,
   deriveBrandInsights,
@@ -6,6 +7,16 @@ import {
   type CandidateInput,
   type SignalStats,
 } from "@growthos/analytics";
+
+/**
+ * Zeroes reach we never observed, keeping the outcomes we did.
+ *
+ * A mock-published post can still have produced a real enquiry through a real tracked click. The
+ * invented part is only the platform reach, so that is the only part removed.
+ */
+function observedReachOnly<T extends { sourceClass: string; views: number }>(row: T): T {
+  return isClaimSafe(row.sourceClass as never) ? row : { ...row, views: 0 };
+}
 
 export async function loadBrandSignals(brandId: string): Promise<SignalStats> {
   const [perf, decisions] = await Promise.all([
@@ -17,6 +28,7 @@ export async function loadBrandSignals(brandId: string): Promise<SignalStats> {
         hookType: true,
         trendCategory: true,
         publishHourLocal: true,
+        sourceClass: true,
         views: true,
         leads: true,
         conversions: true,
@@ -39,7 +51,9 @@ export async function loadBrandSignals(brandId: string): Promise<SignalStats> {
     }),
   ]);
   return computeSignals(
-    perf,
+    // Invented reach must not train what we recommend (§19). Leads, bookings and revenue on the
+    // same post are real — they came from our own tracked clicks — so only the views are dropped.
+    perf.map(observedReachOnly),
     decisions.map((d) => ({
       format: d.format,
       language: d.language,
@@ -73,7 +87,7 @@ export async function refreshBrandInsights(brandId: string) {
       hookType: p.hookType,
       trendCategory: p.trendCategory,
       publishHourLocal: p.publishHourLocal,
-      views: p.views,
+      views: observedReachOnly(p).views,
       leads: p.leads,
       conversions: p.conversions,
       revenue: p.revenue,

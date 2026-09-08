@@ -107,12 +107,15 @@ export function ConfidenceBadge({
 export function SimulatedDataNotice({
   children,
   className,
+  "data-testid": testId,
 }: {
   children?: React.ReactNode;
   className?: string;
+  "data-testid"?: string;
 }) {
   return (
     <div
+      data-testid={testId}
       className={cn(
         "flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50/70 p-3 text-xs text-amber-900 dark:bg-amber-900/10 dark:text-amber-100",
         className,

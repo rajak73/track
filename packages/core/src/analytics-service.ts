@@ -1,3 +1,4 @@
+import { isClaimSafe } from "@growthos/shared";
 import { prisma, type Prisma } from "@growthos/db";
 import { computeRoi } from "@growthos/analytics";
 import { CREDIT_TO_INR, round } from "@growthos/shared";
@@ -100,7 +101,23 @@ export async function getBrandDashboard(
     prisma.brandInsight.findMany({ where: { brandId }, orderBy: { confidence: "desc" }, take: 5 }),
     prisma.lead.groupBy({ by: ["createdAt"], where: { brandId, createdAt: range }, _count: true }),
   ]);
-  const sum = (k: keyof (typeof perf)[number]) => perf.reduce((a, r) => a + Number(r[k] ?? 0), 0);
+  /**
+   * Reach is only counted when somebody actually observed it (§18).
+   *
+   * A mock publisher invents views, likes and watch time; an export-first post was published by
+   * hand, so GrowthOS never saw it either. Those rows still count as published content — she did
+   * post them — but their reach is not a measurement and must not be summed into what she is told
+   * her content achieved. Tracked clicks, leads, bookings and revenue are ours and stay real
+   * whoever published the post.
+   */
+  const observed = perf.filter((r) => isClaimSafe(r.sourceClass));
+  const simulated = perf.filter((r) => !isClaimSafe(r.sourceClass));
+  /** Platform-reported reach: only counted where a platform actually reported it. */
+  const observedSum = (k: keyof (typeof perf)[number]) =>
+    observed.reduce((a, r) => a + Number(r[k] ?? 0), 0);
+  /** Counted by our own redirect before the customer reaches any platform, so always real. */
+  const trackedSum = (k: keyof (typeof perf)[number]) =>
+    perf.reduce((a, r) => a + Number(r[k] ?? 0), 0);
   const published = perf.length;
   const revenueTotal = Number(revenue._sum.amount ?? 0);
   const revenueAttributed = Number(attributedRevenue._sum.amount ?? 0);
@@ -143,7 +160,7 @@ export async function getBrandDashboard(
   for (const r of perf) {
     const d = r.publishedAt.toISOString().slice(0, 10);
     const e = daily.get(d) ?? { date: d, views: 0, leads: 0, revenue: 0, published: 0 };
-    e.views += r.views;
+    if (isClaimSafe(r.sourceClass)) e.views += r.views;
     e.revenue += r.revenue;
     e.published += 1;
     daily.set(d, e);
@@ -164,15 +181,23 @@ export async function getBrandDashboard(
       approved: approvedOpps,
       decided,
       published,
-      views: sum("views"),
-      watchTimeSec: sum("watchTimeSec"),
-      engagement: sum("likes") + sum("comments") + sum("shares") + sum("saves"),
-      profileVisits: sum("profileVisits"),
-      linkClicks: sum("linkClicks"),
-      whatsappClicks: sum("whatsappClicks"),
+      views: observedSum("views"),
+      watchTimeSec: observedSum("watchTimeSec"),
+      engagement:
+        observedSum("likes") +
+        observedSum("comments") +
+        observedSum("shares") +
+        observedSum("saves"),
+      profileVisits: observedSum("profileVisits"),
+      linkClicks: trackedSum("linkClicks"),
+      whatsappClicks: trackedSum("whatsappClicks"),
       leads,
       qualifiedLeads: qualified,
       conversions,
+      /** Published pieces whose reach nobody measured — mock publisher or posted by hand. */
+      simulatedPublications: simulated.length,
+      /** Published pieces with reach we actually observed from a platform. */
+      observedPublications: observed.length,
       /** Every rupee the business recorded, however it arrived. */
       revenue: revenueTotal,
       /** Only the rupees traceable to a piece of content. */

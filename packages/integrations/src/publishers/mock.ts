@@ -44,10 +44,10 @@ export class MockPublisher implements SocialPublisher {
       throw new PublishError("Simulated permanent rejection (policy)", false);
     await onStage?.("PROCESSING");
     const id = `${this.platform.toLowerCase()}_${createHash("sha1").update(input.idempotencyKey).digest("hex").slice(0, 12)}`;
-    const url =
-      this.platform === "YOUTUBE"
-        ? `https://youtube.com/shorts/${id}`
-        : `https://instagram.com/p/${id}`;
+    // Deliberately not an instagram.com / youtube.com address (pilot UX §18). A demo publication
+    // that hands back a real-looking permalink teaches the owner to trust a link that 404s, and
+    // makes a screenshot of the demo indistinguishable from a screenshot of a live post.
+    const url = `https://mock-publisher.growthos.invalid/${this.platform.toLowerCase()}/${id}`;
     const result = { externalPostId: id, externalUrl: url, publishedAt: new Date() };
     this.published.set(input.idempotencyKey, result);
     return result;
