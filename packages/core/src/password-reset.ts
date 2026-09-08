@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import { prisma } from "@growthos/db";
-import { AppError, ValidationError, createLogger, isProductionLike } from "@growthos/shared";
+import {
+  AppError,
+  NotFoundError,
+  ValidationError,
+  createLogger,
+  isProductionLike,
+} from "@growthos/shared";
 import { emailSendingAvailable, getEmailProvider, type EmailMessage } from "@growthos/integrations";
 import { hashPassword } from "./auth";
 
@@ -132,6 +138,66 @@ export async function requestPasswordReset(
     resetUrl,
   });
   return { accepted: true, delivery: { channel: "log", sent: false, resetUrl } };
+}
+
+/**
+ * The operator's recovery route, for when email cannot deliver one (§35).
+ *
+ * Provider health has been telling operators that "an operator must reset the password" since
+ * before any such capability existed — the only route was a database client and a hand-made
+ * bcrypt hash. With no email provider configured, which is the state a pilot starts in, a salon
+ * who forgets her password was locked out of her own account permanently.
+ *
+ * This issues a link rather than setting a password, deliberately: the operator never chooses or
+ * learns her password, the token is single-use and expires in an hour like any other, and the
+ * audit log records which operator issued it for whom. Hand it over on a channel you already
+ * trust — the WhatsApp number on her account — never over email you cannot verify.
+ */
+export async function issueResetLinkForOperator(
+  operatorId: string,
+  email: string,
+  opts: { appUrl: string },
+): Promise<{ resetUrl: string; expiresAt: Date; userEmail: string }> {
+  const { requireSuperAdmin } = await import("./admin");
+  await requireSuperAdmin(operatorId);
+
+  const normalized = email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email: normalized } });
+  // An operator is already trusted with the customer list, so unlike the public endpoint this one
+  // says plainly whether the account exists — guessing wastes support time.
+  if (!user) throw new NotFoundError(`No account for ${normalized}`);
+  if (!user.passwordHash)
+    throw new ValidationError(
+      `${normalized} signs in with Google, so there is no password to reset.`,
+    );
+
+  await prisma.passwordResetToken.updateMany({
+    where: { userId: user.id, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+
+  const token = crypto.randomBytes(TOKEN_BYTES).toString("base64url");
+  const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+  await prisma.passwordResetToken.create({
+    data: { userId: user.id, tokenHash: hashToken(token), expiresAt },
+  });
+  await prisma.auditLog.create({
+    data: {
+      userId: operatorId,
+      action: "auth.password_reset_issued_by_operator",
+      entity: "User",
+      entityId: user.id,
+      // The token itself is never stored or logged.
+      metadata: { forEmailDomain: normalized.split("@")[1] ?? null },
+    },
+  });
+  logger.warn("operator issued a password reset link", { operatorId, userId: user.id });
+
+  return {
+    resetUrl: `${opts.appUrl.replace(/\/$/, "")}/reset-password?token=${token}`,
+    expiresAt,
+    userEmail: normalized,
+  };
 }
 
 /** A token that is real, unexpired and unused. */

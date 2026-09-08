@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@growthos/db";
-import { createFixture } from "./test-helpers";
+import { createFixture, type Fixture } from "./test-helpers";
 import {
   requestPasswordReset,
   completePasswordReset,
@@ -11,9 +11,11 @@ import { authenticateWithPassword } from "./auth";
 
 const APP = "http://localhost:3000";
 
+let f: Fixture;
+
 beforeAll(async () => {
   // The fixture is what creates owner@test.in and friends, which these tests reset.
-  await createFixture();
+  f = await createFixture();
 }, 180000);
 
 /** Pulls the token out of the dev delivery channel the way the owner would out of an email. */
@@ -155,5 +157,53 @@ describe("§3 password reset", () => {
     const ttl = row!.expiresAt.getTime() - Date.now();
     expect(ttl).toBeGreaterThan(RESET_TOKEN_TTL_MS - 60_000);
     expect(ttl).toBeLessThanOrEqual(RESET_TOKEN_TTL_MS);
+  });
+});
+
+/**
+ * §35. Provider health told operators that "an operator must reset the password" long before any
+ * such capability existed — the only route was a database client and a hand-made bcrypt hash. With
+ * no email provider, which is the state a pilot starts in, a salon who forgot her password was
+ * locked out of her own account permanently.
+ */
+describe("the operator's recovery route", () => {
+  it("issues a working single-use link for a customer who cannot receive email", async () => {
+    const { issueResetLinkForOperator } = await import("./password-reset");
+    const issued = await issueResetLinkForOperator(f.adminId, "owner@test.in", { appUrl: APP });
+    expect(issued.resetUrl).toContain("/reset-password?token=");
+    expect(issued.expiresAt.getTime()).toBeGreaterThan(Date.now());
+
+    const token = new URL(issued.resetUrl).searchParams.get("token")!;
+    await completePasswordReset(token, "issued-by-operator-pw");
+    // Single use, exactly like a self-service link.
+    await expect(completePasswordReset(token, "again-please")).rejects.toThrow(/expired|used/i);
+  });
+
+  it("refuses anyone who is not an operator", async () => {
+    const { issueResetLinkForOperator } = await import("./password-reset");
+    await expect(
+      issueResetLinkForOperator(f.ownerId, "owner@test.in", { appUrl: APP }),
+    ).rejects.toThrow(/admin/i);
+  });
+
+  it("tells the operator plainly when there is no such account", async () => {
+    // Unlike the public endpoint, which must never reveal this, an operator already has the
+    // customer list — making them guess only wastes support time.
+    const { issueResetLinkForOperator } = await import("./password-reset");
+    await expect(
+      issueResetLinkForOperator(f.adminId, "nobody-here@test.in", { appUrl: APP }),
+    ).rejects.toThrow(/no account/i);
+  });
+
+  it("records which operator issued it, and never the token", async () => {
+    const { issueResetLinkForOperator } = await import("./password-reset");
+    const issued = await issueResetLinkForOperator(f.adminId, "owner@test.in", { appUrl: APP });
+    const token = new URL(issued.resetUrl).searchParams.get("token")!;
+    const logs = await prisma.auditLog.findMany({
+      where: { action: "auth.password_reset_issued_by_operator" },
+    });
+    expect(logs.length).toBeGreaterThan(0);
+    expect(logs.some((l) => l.userId === f.adminId)).toBe(true);
+    expect(JSON.stringify(logs)).not.toContain(token);
   });
 });
