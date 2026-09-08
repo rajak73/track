@@ -49,11 +49,35 @@ Support labour is an **input you set**, not something GrowthOS has measured. The
 60 minutes per salon per month at ₹400/hour; override with
 `LABOUR_MIN_PER_SALON` and `LABOUR_INR_PER_HOUR`.
 
-| Price | COGS | Gross | Margin | After 60 min support | Margin |
+| Price | COGS | Gross (media/AI) | Margin | After 60 min support | Margin |
 |---:|---:|---:|---:|---:|---:|
+| ₹999 | ₹402 | ₹597 | 60% | ₹197 | 20% |
 | ₹1,499 | ₹402 | ₹1,097 | 73% | ₹697 | 47% |
 | ₹1,999 | ₹402 | ₹1,597 | 80% | ₹1,197 | 60% |
 | ₹2,499 | ₹402 | ₹2,097 | 84% | ₹1,697 | 68% |
+| ₹4,999 | ₹402 | ₹4,597 | 92% | ₹4,197 | 84% |
+| ₹5,999 | ₹402 | ₹5,597 | 93% | ₹5,197 | 87% |
+
+**₹999 is the price to be careful with.** Media/AI margin still looks healthy at 60%, but a
+single hour of support takes it to 20% — ₹197 a month, which does not pay for the conversation
+that sells it. The gap between those two columns is the whole argument for keeping support
+labour out of COGS.
+
+### The volume that actually moves it
+
+Premium video is 84% of COGS, so content volume — not customer count — is what changes the
+picture. At the modelled 5 premium seconds per reel:
+
+| Reels/month | Premium seconds | AI+media COGS | at ₹1,499 | at ₹2,499 | at ₹4,999 |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 50s | ₹479 | ₹1,020 (68%) | ₹2,020 (81%) | ₹4,520 (90%) |
+| 20 | 100s | ₹938 | ₹561 (37%) | ₹1,561 (62%) | ₹4,061 (81%) |
+| 50 | 250s | ₹2,315 | **−₹816 (−54%)** | ₹184 (7%) | ₹2,684 (54%) |
+
+**At 50 reels a month, ₹1,499 loses money before anyone has answered a support call**, and
+₹2,499 clears 7%. Either cap premium seconds per plan — which the code already does, and the
+allowance is the enforcement point — or sell volume at a price that carries it. Do not discover
+this from an invoice.
 
 At 20 salons on ₹1,499 with an hour of support each: ₹29,980 revenue − ₹8,035 COGS − ₹3,500
 infrastructure = **₹18,445/month before founder time**, and 20 hours of that founder time is
@@ -86,6 +110,15 @@ or a 7s hook instead of 5s, exhausts the month. Two consequences:
 
 ## Honesty
 
+**Nothing here is a measurement of a real invoice, because no provider credential exists in this
+repository.** `pnpm smoke:provider:fal` and `pnpm smoke:provider:llm` are written and waiting;
+the moment a key exists, run them, then re-run `pnpm cost:model` and replace the `estimate` rows
+in `PROVIDER_PRICING` with billed fact.
+
 Anthropic token rates are published rate-card numbers. fal.ai and Sarvam rates are our own
 estimates, labelled `estimate` in the catalogue, and must not be shown to anyone as billed
 fact. Render cost is measured on a development machine and will differ on the deployment host.
+
+Read the two margin columns as different kinds of claim. Media/AI COGS is arithmetic over
+published and estimated rates and will be roughly right. Support labour is an assumption you
+supply, and at the prices above it is the difference between a healthy business and a hobby.
