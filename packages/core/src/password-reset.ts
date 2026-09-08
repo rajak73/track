@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { prisma } from "@growthos/db";
 import { AppError, ValidationError, createLogger } from "@growthos/shared";
+import { emailSendingAvailable, getEmailProvider, type EmailMessage } from "@growthos/integrations";
 import { hashPassword } from "./auth";
 
 const logger = createLogger("auth");
@@ -28,9 +29,15 @@ export type ResetDelivery =
   | { channel: "log"; sent: false; resetUrl: string }
   | { channel: "none"; sent: false };
 
-/** True when a real transactional email provider is wired up. */
+/**
+ * True when a message sent right now would actually leave the building.
+ *
+ * Asked of the provider factory rather than re-derived from env names (§20). Checking for an API
+ * key alone was not enough: with a key but no sender address, every provider rejects the message,
+ * and this function used to answer "configured" and let the screen say "check your email".
+ */
 export function emailDeliveryConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean(env.RESEND_API_KEY || env.SMTP_URL || env.POSTMARK_API_KEY);
+  return emailSendingAvailable(env);
 }
 
 export interface RequestResetResult {
@@ -89,11 +96,21 @@ export async function requestPasswordReset(
 
   const resetUrl = `${opts.appUrl.replace(/\/$/, "")}/reset-password?token=${token}`;
 
-  if (emailDeliveryConfigured(env)) {
-    // Wiring a provider is a separate, credential-gated task. Until then this branch is not
-    // reachable, and pretending otherwise is exactly what this function refuses to do.
-    logger.info("password reset email queued", { userId: user.id });
-    return { accepted: true, delivery: { channel: "email", sent: true } };
+  const provider = getEmailProvider(env);
+  if (provider.isAvailable()) {
+    const result = await provider.send(resetEmail(normalized, resetUrl, user.name));
+    if (result.sent) {
+      logger.info("password reset email sent", { userId: user.id, provider: result.provider });
+      return { accepted: true, delivery: { channel: "email", sent: true } };
+    }
+    // The provider rejected it. Saying "check your email" now would leave her waiting for a
+    // message that is never coming, so the caller is told the truth instead (§20).
+    logger.error("password reset email rejected by provider", {
+      userId: user.id,
+      provider: result.provider,
+      error: result.error,
+    });
+    return { accepted: true, delivery: { channel: "none", sent: false } };
   }
 
   if (env.APP_ENV === "production") {
@@ -160,6 +177,21 @@ export async function completePasswordReset(token: string, newPassword: string) 
     }),
   ]);
   return { userId: row.userId, email: row.user.email };
+}
+
+/** The message itself. Plain, short, and it never says who asked. */
+function resetEmail(to: string, resetUrl: string, name: string | null): EmailMessage {
+  const hello = name?.trim() ? `Hi ${name.trim().split(" ")[0]},` : "Hi,";
+  const text = [
+    hello,
+    "",
+    "Someone asked to reset the password on your GrowthOS account. Open this link to choose a new one:",
+    resetUrl,
+    "",
+    "The link works once and expires in an hour.",
+    "If this was not you, you can ignore this email — nothing has changed.",
+  ].join("\n");
+  return { to, subject: "Reset your GrowthOS password", text };
 }
 
 function deliveryForMissingAccount(env: NodeJS.ProcessEnv): ResetDelivery {

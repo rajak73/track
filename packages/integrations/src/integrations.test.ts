@@ -15,6 +15,7 @@ import { parseWebsiteHtml } from "./brand-sources";
 import { parseCloudApiInbound, MockWhatsAppProvider } from "./whatsapp";
 import { sniffMime, LocalStorageDriver } from "./storage";
 import { createManagedTempDir } from "@growthos/shared/temp-dirs";
+import { emailSendingAvailable, getEmailProvider } from "./email";
 
 describe("crypto", () => {
   it("round-trips secrets and verifies HMAC signatures", () => {
@@ -214,5 +215,42 @@ describe("token encryption key handling", () => {
     process.env.APP_ENV = "development";
     process.env.AUTH_SECRET = "a".repeat(40);
     expect(decryptSecret(encryptSecret("dev-token"))).toBe("dev-token");
+  });
+});
+
+/**
+ * §20. "We have emailed you a link" is the one message an owner cannot do without: without it,
+ * forgetting a password means losing the account. The old check looked only for an API key, so a
+ * deployment with a key and no sender address reported a working channel and sent nothing.
+ */
+describe("email delivery is claimed only when it can happen", () => {
+  it("is unavailable with nothing configured", () => {
+    expect(emailSendingAvailable({})).toBe(false);
+    expect(getEmailProvider({}).name).toBe("none");
+  });
+
+  it("is unavailable with an API key but no sender address", () => {
+    expect(emailSendingAvailable({ RESEND_API_KEY: "re_test" })).toBe(false);
+  });
+
+  it("is unavailable with a sender address but no provider", () => {
+    expect(emailSendingAvailable({ EMAIL_FROM: "hello@growthos.in" })).toBe(false);
+  });
+
+  it("picks a provider once both halves are present", () => {
+    const resend = { RESEND_API_KEY: "re_test", EMAIL_FROM: "hello@growthos.in" };
+    expect(emailSendingAvailable(resend)).toBe(true);
+    expect(getEmailProvider(resend).name).toBe("resend");
+
+    const postmark = { POSTMARK_API_KEY: "pm_test", EMAIL_FROM: "hello@growthos.in" };
+    expect(getEmailProvider(postmark).name).toBe("postmark");
+  });
+
+  it("does not claim SMTP support it does not have", () => {
+    // Supporting SMTP would need a dependency we have not added. Reporting it as configured and
+    // then dropping the message is exactly the failure this guards against.
+    expect(
+      emailSendingAvailable({ SMTP_URL: "smtp://user:pass@host:587", EMAIL_FROM: "a@b.in" }),
+    ).toBe(false);
   });
 });
