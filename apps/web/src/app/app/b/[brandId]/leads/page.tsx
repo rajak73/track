@@ -97,7 +97,7 @@ export default async function LeadsPage({
       ) : (
         <Card>
           <CardContent className="pt-2">
-            <Table>
+            <Table layout="cards">
               <TableHeader>
                 <TableRow>
                   <TableHead>Lead</TableHead>
@@ -120,17 +120,20 @@ export default async function LeadsPage({
                         {l.phone ?? l.email ?? "—"}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Source">
                       <Badge variant="outline">{labelize(l.source)}</Badge>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Status">
                       {canManage ? (
                         <LeadStatusSelect brandId={brandId} leadId={l.id} status={l.status} />
                       ) : (
                         labelize(l.status)
                       )}
                     </TableCell>
-                    <TableCell className="max-w-[160px] truncate text-xs">
+                    <TableCell
+                      data-label="First touch"
+                      className="text-xs md:max-w-[160px] md:truncate"
+                    >
                       {l.firstTouchContent ? (
                         <Link
                           href={`/app/b/${brandId}/studio/${l.firstTouchContent.id}`}
@@ -142,7 +145,10 @@ export default async function LeadsPage({
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="max-w-[160px] truncate text-xs">
+                    <TableCell
+                      data-label="Last touch"
+                      className="text-xs md:max-w-[160px] md:truncate"
+                    >
                       {l.lastTouchContent ? (
                         <Link
                           href={`/app/b/${brandId}/studio/${l.lastTouchContent.id}`}
@@ -154,7 +160,7 @@ export default async function LeadsPage({
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Next step">
                       <LeadNextAction
                         brandId={brandId}
                         leadId={l.id}
@@ -171,10 +177,10 @@ export default async function LeadsPage({
                         }))}
                       />
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell data-label="Revenue" className="text-right tabular-nums">
                       {formatInr(l.revenueEvents.reduce((a, r) => a + Number(r.amount), 0))}
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
+                    <TableCell data-label="Added" className="text-muted-foreground text-xs">
                       {formatDateTime(l.createdAt, ctx.brand.timezone)}
                     </TableCell>
                     <TableCell>
