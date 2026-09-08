@@ -220,7 +220,6 @@ function pricingMatrix() {
 
 /** §41. What a cohort of salons costs, at the standard mix. */
 function capacityModel() {
-  const u = unitCosts();
   const reels = MONTHLY_MIX.reels;
   const premium = reels * MONTHLY_MIX.premiumSecondsPerReel;
   const perSalon = cogsInr(reels, premium);
