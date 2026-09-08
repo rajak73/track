@@ -13,6 +13,7 @@ export * from "./conversions";
 export * from "./salon-profile";
 export * from "./pilot-kpi";
 export * from "./pilot-ops";
+export * from "./pilot-activation";
 export * from "./export-publishing";
 export * from "./content-cost";
 export * from "./content-results";
