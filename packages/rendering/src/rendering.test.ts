@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { composeFrame, wrapText, buildOverlaySvg } from "./compose";
 import { templateFor, templatesForFormat } from "./templates";
-import { ffmpegAvailable, renderSlideshow } from "./ffmpeg";
+import { ffmpegAvailable, ffmpegDiagnosis, renderSlideshow } from "./ffmpeg";
 
 const brand = { name: "Aura Skin", primaryColor: "#e11d48", secondaryColor: "#1f2937" };
 
@@ -69,4 +69,33 @@ describe("compose", () => {
     expect(out.bytes.subarray(4, 8).toString()).toBe("ftyp");
     expect(out.durationSec).toBe(1);
   }, 60000);
+});
+
+/**
+ * A render that fails must say which of two very different things went wrong. "Install ffmpeg"
+ * sent an operator to fix something already installed, when the real cause was a host too busy to
+ * answer a 10-second probe — which is exactly what happened on a loaded machine during the pilot
+ * dry run.
+ */
+describe("ffmpeg diagnosis", () => {
+  it("reports the resolved binary when it answers", async () => {
+    const d = await ffmpegDiagnosis();
+    // This machine has ffmpeg, so the happy path is the one under test here.
+    expect(d.ok).toBe(true);
+    expect(d.reason).toMatch(/resolved at/);
+  });
+
+  it("never tells someone to install what is already there", async () => {
+    const d = await ffmpegDiagnosis();
+    if (d.ok) return;
+    // The only case that may say "install" is a binary that could not be found at all.
+    expect(d.reason).toMatch(/did not answer|No ffmpeg binary was found/);
+  });
+
+  it("caches a successful probe rather than spawning one per render", async () => {
+    const started = Date.now();
+    for (let i = 0; i < 5; i++) expect(await ffmpegAvailable()).toBe(true);
+    // Five real spawns would take far longer than this on any machine.
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
 });

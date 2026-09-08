@@ -6,6 +6,7 @@ import {
   renderSlideshow,
   templateFor,
   ffmpegAvailable,
+  ffmpegDiagnosis,
   REEL_H,
   REEL_W,
   SQUARE,
@@ -490,7 +491,9 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
     }
     if (!videoBytes) {
       if (!(await ffmpegAvailable()))
-        throw new Error("ffmpeg is not available; install ffmpeg-static or set FFMPEG_PATH");
+        // Say which of the two it is. "Install ffmpeg" sends an operator to fix something that
+        // is already installed when the real answer is that the host was too busy to answer.
+        throw new Error((await ffmpegDiagnosis()).reason);
       const frames = [];
       for (const s of specs)
         frames.push({

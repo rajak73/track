@@ -7,6 +7,9 @@ import { registerManagedTempDir } from "@growthos/shared/temp-dirs";
 
 let resolved: string | null | undefined;
 
+/** Generous on purpose: this is a liveness probe, not a render. */
+const FFMPEG_PROBE_TIMEOUT_MS = Number(process.env.FFMPEG_PROBE_TIMEOUT_MS ?? 60_000);
+
 /**
  * FFMPEG_PATH → ffmpeg-static → system ffmpeg. Returns null when unavailable.
  *
@@ -49,15 +52,48 @@ export function run(
   });
 }
 
+/**
+ * Probing is not free, and on a loaded host it is not fast either.
+ *
+ * This used to spawn `ffmpeg -version` with a 10s ceiling on *every* render and treat any failure
+ * as "not installed". Under real load — a busy worker, a cold 78 MB static binary — the spawn
+ * alone can exceed that, so a perfectly good ffmpeg was reported missing and the render failed
+ * telling an operator to install software that was already there. A successful probe is cached,
+ * because a binary does not stop existing between renders.
+ */
+let probed: boolean | undefined;
+
 export async function ffmpegAvailable(): Promise<boolean> {
+  if (probed) return true;
   const bin = resolveFfmpeg();
   if (!bin) return false;
   try {
-    await run(bin, ["-version"], 10000);
+    await run(bin, ["-version"], FFMPEG_PROBE_TIMEOUT_MS);
+    probed = true;
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * Why a render could not start, distinguishing a missing binary from a probe that did not answer.
+ * Those need opposite responses and must never share a message.
+ */
+export async function ffmpegDiagnosis(): Promise<{ ok: boolean; reason: string }> {
+  const bin = resolveFfmpeg();
+  if (!bin)
+    return {
+      ok: false,
+      reason: "No ffmpeg binary was found. Install ffmpeg-static or set FFMPEG_PATH.",
+    };
+  if (await ffmpegAvailable()) return { ok: true, reason: `ffmpeg resolved at ${bin}` };
+  return {
+    ok: false,
+    reason:
+      `ffmpeg was found at ${bin} but did not answer within ${FFMPEG_PROBE_TIMEOUT_MS / 1000}s. ` +
+      "It is installed; the host is most likely overloaded. Retrying usually succeeds.",
+  };
 }
 
 export interface SlideshowInput {
