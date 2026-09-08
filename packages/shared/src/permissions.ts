@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   "brand:create",
   "brand:update",
   "brand:delete",
+  "offering:manage",
   "trend:read",
   "trend:submit",
   "competitor:manage",
@@ -49,6 +50,16 @@ const REVIEWER: Permission[] = [...VIEWER, "opportunity:decide", "content:approv
 
 const EDITOR: Permission[] = [
   ...REVIEWER,
+  // The catalogue is operational, not brand management. A salon manager keeping the service
+  // menu and its prices current is the ordinary case, and EDITOR is the default invite role —
+  // so this cannot need `brand:update`, which also carries the Brand Brain, the booking number
+  // customers are sent to, identity-consent records and asset uploads.
+  //
+  // One permission rather than offering:create/update/delete, because the only write path
+  // replaces the whole list in a single call and removal is a deactivation that preserves
+  // history. Three permissions that can only ever be granted and revoked together are ceremony,
+  // not least privilege. Reads already have a narrow home in `brand:read`, which VIEWER holds.
+  "offering:manage",
   "trend:submit",
   "competitor:manage",
   "content:create",

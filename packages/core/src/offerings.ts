@@ -81,7 +81,7 @@ export async function setOfferings(
   brandId: string,
   inputs: OfferingInput[],
 ): Promise<OfferingView[]> {
-  const ctx = await authorizeBrand(userId, brandId, "brand:update");
+  const ctx = await authorizeBrand(userId, brandId, "offering:manage");
   const vertical = verticalRegistry.get(ctx.brand.vertical);
   const seen = new Set<string>();
   for (const i of inputs) {

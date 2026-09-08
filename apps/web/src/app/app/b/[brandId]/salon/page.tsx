@@ -31,7 +31,8 @@ export default async function SalonPage({ params }: { params: Promise<{ brandId:
         brandId={brandId}
         initial={profile}
         readiness={readiness}
-        canEdit={can(ctx.role, "brand:update")}
+        canEdit={can(ctx.role, "offering:manage")}
+        canEditDestination={can(ctx.role, "brand:update")}
       />
     </div>
   );

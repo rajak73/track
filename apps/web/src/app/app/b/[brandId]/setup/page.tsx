@@ -45,7 +45,7 @@ export default async function SetupPage({ params }: { params: Promise<{ brandId:
         categories={profile.vertical.offeringCategories}
         examples={profile.vertical.exampleOfferings}
         readiness={readiness}
-        canEdit={can(ctx.role, "brand:update")}
+        canEdit={can(ctx.role, "offering:manage")}
       />
     </div>
   );

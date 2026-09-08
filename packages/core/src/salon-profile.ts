@@ -38,15 +38,30 @@ export function readSalonProfile(
   });
 }
 
+/**
+ * The one field on this screen that is not catalogue work.
+ *
+ * The booking number is where every tracked customer is sent. Changing it redirects the
+ * business's enquiries to a different phone, which is not something the default invite role
+ * should be able to do — everything else here is the menu, and keeping the menu current is
+ * exactly an editor's job.
+ */
+const BOOKING_DESTINATION_FIELD = "bookingWhatsapp";
+
 export async function updateSalonProfile(
   userId: string,
   brandId: string,
   patch: Partial<SalonProfile>,
 ) {
-  await authorizeBrand(userId, brandId, "brand:update");
+  await authorizeBrand(userId, brandId, "brand:read");
   const current = readSalonProfile(
     (await prisma.brandBrain.findUniqueOrThrow({ where: { brandId } })) as never,
   );
+  // The screen sends the whole profile on every save, so "the field is in the payload" would
+  // reject every editor. What matters is whether the number actually moves.
+  const next = patch[BOOKING_DESTINATION_FIELD];
+  const changesDestination = next !== undefined && next !== current.bookingWhatsapp;
+  await authorizeBrand(userId, brandId, changesDestination ? "brand:update" : "offering:manage");
   const merged = salonProfileSchema.parse({ ...current, ...patch });
   if (merged.bookingWhatsapp && !normalizeWhatsappNumber(merged.bookingWhatsapp)) {
     throw new ValidationError("Enter a valid WhatsApp number, for example 98765 43210");

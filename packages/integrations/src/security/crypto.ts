@@ -6,12 +6,7 @@ import {
   timingSafeEqual,
   createHash,
 } from "node:crypto";
-
-function isProductionLike(): boolean {
-  const explicit = (process.env.APP_ENV ?? "").toLowerCase();
-  if (explicit) return explicit === "production" || explicit === "staging";
-  return process.env.NODE_ENV === "production";
-}
+import { isProductionLike } from "@growthos/shared";
 
 function key(): Buffer {
   const raw = process.env.TOKEN_ENCRYPTION_KEY;
