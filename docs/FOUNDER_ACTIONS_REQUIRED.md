@@ -1,90 +1,85 @@
 # Founder actions required
 
-## Updated after the provider-activation phase
+Everything left before a first pilot, and none of it is code.
 
-The product side of the pilot is done, and so is the machinery for switching providers on:
-activation is a key plus one command, with a smoke target per provider that proves the product
-works rather than that the key is well-formed. See
-[PROVIDER_ACTIVATION.md](PROVIDER_ACTIVATION.md).
+**Engineering status: no code blockers.** An export-first pilot needs no further source change —
+see [PILOT_READINESS.md](PILOT_READINESS.md) for what that claim rests on.
 
-**No provider credential exists in this repository.** Nothing below is engineering work.
+---
 
-### Read this as three separate columns
+## LEGAL / COUNSEL — blocks every real customer
 
-| Kind | What it means | Who |
-|---|---|---|
-| **ENGINEERING COMPLETE** | Built, tested, waiting on something else | done |
-| **FOUNDER ACTION** | An account, a card, a credential, a hosting decision | you |
-| **LEGAL / COUNSEL ACTION** | A qualified person's judgement, which no operator can substitute | counsel |
+The server-side gate refuses to store a real business's customer data until **every** artefact
+below is approved by named counsel. An operator marking one `APPROVED_BY_OPERATOR` does not
+satisfy it, and the code will not let anyone self-approve. This is deliberate.
 
-| Item | Kind | Status |
-|---|---|---|
-| Provider adapters, smoke tests, cost guards | ENGINEERING COMPLETE | done |
-| Config validation, health probes, queue resilience | ENGINEERING COMPLETE | done |
-| Pilot activation gate and cockpit | ENGINEERING COMPLETE | done |
-| Export-first customer journey | ENGINEERING COMPLETE | done |
-| API keys (LLM, fal.ai, Sarvam, YouTube) | FOUNDER ACTION | not started |
-| Object storage account (R2 or S3) | FOUNDER ACTION | not started |
-| Transactional email account + verified sender | FOUNDER ACTION | not started |
-| Razorpay test keys | FOUNDER ACTION | not started |
-| Hosting account for staging | FOUNDER ACTION | not started |
-| Meta App Review submission | FOUNDER ACTION | not started |
-| Instagram OAuth consent flow | ENGINEERING, blocked on the credential above | not started |
-| Privacy notice, cookie notice, lawful basis | LEGAL / COUNSEL ACTION | drafts only |
-| Retention policy, DPR process, pilot agreement | LEGAL / COUNSEL ACTION | drafts only |
+| Artefact | State |
+|---|---|
+| Privacy notice | draft |
+| Cookie notice | draft |
+| Lawful-basis decision | draft |
+| Retention policy | draft |
+| Data-principal-request process | draft |
+| Pilot agreement | draft |
 
-Nothing in the last two rows can be approved by an engineer or an operator, and the code will not
-let them try: marking an artefact `APPROVED_BY_OPERATOR` does not open the gate.
+Drafts are in `legal/DRAFT_*.md`, each marked "REQUIRES LEGAL REVIEW".
 
-In rough order of what unblocks the most:
+Until this is done you can still rehearse the whole loop — setup, ideas, generation, export — on a
+real account, and the attribution half on the demo workspace. You cannot hold a real customer's
+name and phone number.
 
-### 1. Legal sign-off (blocks every real customer)
-Counsel must approve the privacy notice, cookie notice, lawful-basis decision, retention policy,
-data-principal-request process and pilot agreement. The gate that enforces this is now real: lead,
-conversion, payment and both public webhooks refuse to store a real business's data until those
-artefacts are approved by a named counsel. No operator can self-approve — that is deliberate.
+## CREDENTIALS — five things
 
-### 2. A transactional email provider
-Without one, a pilot customer who forgets her password cannot recover her account on her own. The
-sender is built and waiting; the product refuses to pretend an email was sent, so today an operator
-would have to reset it by hand.
+Full detail, including where to get each one and what it costs, is in
+[FOUNDER_CREDENTIAL_CHECKLIST.md](FOUNDER_CREDENTIAL_CHECKLIST.md).
 
-Set **both** halves: `EMAIL_FROM` (a verified sender, e.g. `GrowthOS <hello@yourdomain.in>`) and
-one of `RESEND_API_KEY` or `POSTMARK_API_KEY`. A key without a sender address sends nothing, so the
-product reports the channel as unconfigured rather than claiming a link went out. SMTP is not
-supported — adding it would mean a new dependency, and half-supporting it would mean dropping
-messages silently.
+| # | What | Why it is required | Card? |
+|---|---|---|---|
+| 1 | Object storage (Cloudflare R2 or S3) | Media does not survive a restart without it, and the boot guard refuses a deployed start on local disk | Yes, free tier covers a pilot |
+| 2 | Language model (Anthropic preferred) | Without it every hook, caption and script is deterministic template text | Yes, prepaid credit |
+| 3 | Transactional email (Resend) + a verified sender | Without it a salon who forgets her password needs you to issue a link by hand | No, at pilot volume |
+| 4 | fal.ai — **only if** premium video is part of what she pays for | Reels are built from her own photos without it, and no premium seconds are charged | Yes |
+| 5 | — | Nothing else is required for an export-first pilot | |
 
-### 3. An LLM key
-`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. Until then all copy is deterministic mock text: brand-aware
-but template-shaped. The loop is real; the creative input is not.
+Optional, for later: YouTube Data, Razorpay test keys, Sarvam, WhatsApp Cloud.
 
-### 4. Meta App Review (Instagram publishing)
-Blocked externally. Export-first publishing works today and keeps identical attribution, so this
-is an improvement rather than a blocker — but it is the one thing a customer will ask about.
+## HOSTING — one account
 
-Note that App Review is not the only gap: there is no OAuth consent flow in this codebase for
-either platform. Connections now says so plainly instead of offering "Continue with OAuth" and
-creating a demo account. When a credential arrives, the consent flow is the engineering work that
-follows it.
+Somewhere to run two processes plus managed Postgres and Redis. Railway, Render or Fly.io are all
+adequate. Roughly ₹3,500/month, flat to about 100 salons.
 
-### 5. A staging host
-Config, environment documentation and a smoke script are ready (docs/STAGING_SETUP.md). No hosting
-account exists.
+Staging must have its own database and Redis, never production's, and never real customer data.
+The exact configuration is in [STAGING_SETUP.md](STAGING_SETUP.md) — note that staging is judged by
+production rules, so object storage and Redis are mandatory there, not optional.
 
-### 6. Optional, in value order
-`FAL_KEY` (premium video — the reel is built from the business's own photos without it, and no
-premium seconds are charged), object storage credentials (local disk does not survive a restart),
-Razorpay test keys, `YOUTUBE_API_KEY` (live trend ingestion; curated trends work today).
+## EXTERNAL PLATFORM APPROVAL — not needed for the pilot
 
-### One product decision that is yours
-An EDITOR — the default role for the first teammate an owner invites — cannot edit the service menu
-or the Brand Brain, because those need `brand:update`, which only OWNER and ADMIN hold. The screens
-now match that rule instead of showing a form that always failed to save. If a salon manager should
-be able to maintain the menu, the fix is to widen the role, not the screen: say so and it is a
-one-line change in `packages/shared/src/permissions.ts`.
+**Meta App Review**, for automatic Instagram publishing. Not required: export-first is the launch
+path and carries identical attribution.
 
-### What does NOT need you
-The customer journey itself. Signup, password reset, setting up a business, ideas, approval,
-editing, cost-before-spend, export, tracking, leads, booking, payment and per-content ROI all work
-without a single credential — see docs/CUSTOMER_JOURNEY.md and docs/ONBOARDING_ARCHITECTURE.md.
+Do not buy a Meta app expecting publishing to switch on. Beyond App Review it needs an OAuth
+consent flow that does not exist in this codebase, and media Meta's servers can fetch. That is
+engineering work which follows a credential; it is not scheduled, and it should not be until a
+customer asks for it.
+
+## DECISIONS — yours, not the code's
+
+These have no right answer in software. The analysis behind each is in
+[PRICING_UNIT_ECONOMICS.md](PRICING_UNIT_ECONOMICS.md).
+
+| Decision | The evidence |
+|---|---|
+| **Plan shape: finished reels + premium AI seconds, separately?** | A reel from her own footage costs ₹4. One premium AI second costs ₹8.4 — a five-second hook is eleven times the rest of the reel. One number cannot describe both |
+| Finished-reel allowance per plan | The cheap lever. Be generous |
+| Premium-second allowance per plan | The expensive lever. This is the real price |
+| Price of an extra reel / extra premium seconds | Marginal cost ₹4 and ₹8.4/s |
+| Do plan allowances roll over? | Recommend no |
+| Do **purchased** premium seconds expire? | Recommend never. They are already durable in code |
+| Should an EDITOR be able to maintain the service menu? | They can — that was fixed. They still cannot move the booking number or edit the Brand Brain. Widening further is one line in `permissions.ts` |
+
+**No plan values have been changed in code.** `PLANS` still holds the current test configuration.
+
+## What is NOT on this list
+
+Anything requiring an engineer. There are no code blockers for an export-first pilot. The next
+step after the items above is a first real customer, not another engineering phase.

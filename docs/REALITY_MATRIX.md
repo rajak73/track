@@ -83,9 +83,10 @@ row) and in the UI (provenance badges, simulated-data banners).
 
 ## Provider activation state — the one table to read first
 
-Checked at the end of the provider-activation phase. **No external provider credential exists in
-this repository**, so nothing below could be activated; each row says what it would become and
-how to prove it. `pnpm doctor` prints the live version.
+Re-checked at the end of the external-activation phase against both `.env` and the shell
+environment. **No external provider credential exists**, so no provider could be activated and
+none has made a real external request. Each row says what it would become and how to prove it.
+`pnpm doctor` prints the live version.
 
 | Provider | Today | With credentials | Proof command |
 |---|---|---|---|
@@ -119,6 +120,9 @@ A smoke target that prints `SKIPPED` has not been run. Nothing in this table may
 | Job queue | **`REAL`** | Proven against a real worker process by `pnpm check:queue`: enqueue → consume, failure recorded with attempts, idempotent replay, operator visibility |
 | Backup and restore | **`REAL`** for the database, **untested** for object storage | `pnpm check:backup` dumps, restores into a throwaway database and compares row counts plus attribution integrity. Object-storage recovery has never been exercised because no object storage exists |
 | Pilot activation gate | **`REAL`** | `getPilotActivationReadiness()` — twelve items derived from stored state. Items only a human can establish are marked and never auto-pass |
+| Export-first pilot rehearsal | **`REAL`** | `e2e/tests/pilot-dry-run.spec.ts` runs all ten stages against the standalone artefact — signup to attributed revenue, plus the operator's morning questions |
+| Operator account recovery | **`REAL`** | `/admin` → Customer account recovery issues a single-use link, audited. Needed because email is `NOT_CONFIGURED` |
+| Premium spend guard | **`REAL`** | Clamps to the per-render second cap and fails closed on a non-finite duration, which previously passed straight through the cost ceiling |
 
 
 ---
