@@ -135,6 +135,74 @@ cannot be saved is worse than no form.
 (`getEmailProvider`, `s3Configured`) rather than re-reading environment variable names. Two
 derivations of the same truth is one derivation that will eventually lie.
 
+## Public site vs product (added in the frontend phase)
+
+Three experiences, three visual registers, one vocabulary. They must not blur into each other.
+
+| | Public site | Customer app | Operator |
+|---|---|---|---|
+| Chrome | `SiteHeader` / `SiteFooter`, four nav items | `AppShell`, grouped sidebar | Same shell, admin routes |
+| Rhythm | `Section` — `py-16 sm:py-20 lg:py-24`, `max-w-6xl` | Page header + cards, `p-5`/`p-6` | Dense tables |
+| Register | Persuade | Orient and act | Inform |
+| Polish priority | Highest | High | Functional |
+
+**Sections are components, not a page.** `apps/web/src/components/site/sections.tsx` exports
+`Hero`-adjacent pieces — `ProductLoop`, `Differentiation`, `Outcomes`, `UseCases`, `SalonJourney`,
+`Trust`, `Faq`, `ClosingCta` — plus `Section` and `SectionHeading` for rhythm. `/` and
+`/how-it-works` compose from the same set, so a copy fix lands in both.
+
+## Typography
+
+Two families, loaded once, self-hosted by `next/font` at build time.
+
+| Role | Family |
+|---|---|
+| Everything | Inter (`--font-inter`) |
+| Devanagari glyphs | Noto Sans Devanagari (`--font-devanagari`) |
+
+Devanagari sits in the `--font-sans` stack **after** Inter rather than behind a language class, so
+a Hinglish string resolves glyph by glyph without anyone tagging its language. `system-ui` was
+doing this work before, which meant the product looked like a different product on every device an
+Indian owner actually uses.
+
+| Use | Class |
+|---|---|
+| Page title (app) | `text-2xl font-semibold tracking-tight` |
+| Marketing h1 | `text-[2.6rem] sm:text-6xl font-semibold leading-[1.05] tracking-tight` |
+| Marketing h2 | `text-3xl sm:text-4xl font-semibold tracking-tight` |
+| Card title | `text-[15px] font-semibold` |
+| Body | `text-sm leading-relaxed`, `text-muted-foreground` for secondary |
+| Marketing body | `text-base sm:text-lg leading-relaxed` |
+| Eyebrow | `text-xs font-semibold uppercase tracking-wider text-primary` |
+| Metric | `text-2xl font-semibold tabular-nums` |
+
+`text-pretty` on every marketing heading and lead paragraph: it stops a two-word orphan on the last
+line, which is most of the difference between "designed" and "generated" at a glance.
+
+Always `tabular-nums` on figures that change — a metric that shifts width as it updates reads as a
+glitch.
+
+## Composition rules learned in this phase
+
+- **A hero needs something to look at.** The old one was text with an empty right half at 1440.
+  `LoopVisual` is the argument drawn, not decoration, and it carries its own "Illustrative example.
+  Not a customer result." line because a composition with rupee figures in it will be screenshotted.
+- **Vertical rhythm beats card count.** The homepage alternates `border-t` sections against
+  `bg-muted/40` rather than stacking equal cards. Eight identical cards is the shape of a template.
+- **One accent, used sparingly.** Purple marks the primary action, the eyebrow and the recommended
+  thing. A full-height purple slab (the old auth layout) is a different product.
+- **Numbers get a judgement first.** "Strong fit for you" above, "40% evidence" behind a
+  disclosure. See `SignalChip` in the ideas screen.
+- **Cap a number before it becomes unbelievable.** "17190%" was arithmetically true and read as a
+  bug; "100×+" is the same fact in a form someone can hold.
+
+## Overlays
+
+`useFocusTrap` (`lib/use-focus-trap.ts`) is the single implementation — Escape closes, Tab wraps at
+both ends, focus returns to the opener. Both the app shell's drawer and the public mobile nav use
+it. Any new drawer, sheet or modal uses it too; a second copy will drift and the drifted one will
+be the accessible-in-name-only version.
+
 ## Known gaps
 
 Honest list; these are real and unfixed. Full detail in [UX_AUDIT.md](UX_AUDIT.md).

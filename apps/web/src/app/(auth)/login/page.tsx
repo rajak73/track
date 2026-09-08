@@ -18,7 +18,7 @@ export default async function LoginPage({
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
-      <p className="text-muted-foreground mt-1 text-sm">Log in to your GrowthOS workspace.</p>
+      <p className="text-muted-foreground mt-1.5 text-sm">Pick up where you left off.</p>
       <LoginForm
         next={sp.next}
         demo={isDemoMode()}

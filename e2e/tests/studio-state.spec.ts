@@ -17,7 +17,7 @@ import { demoLogin, waitForHeading } from "./helpers";
 async function openEditableCreative(page: Page): Promise<void> {
   const brandId = await demoLogin(page);
   await page.goto(`/app/b/${brandId}/studio`);
-  await waitForHeading(page, /Create content|Content Studio/);
+  await waitForHeading(page, /Create content|Your content/);
   const hrefs = (
     await page
       .locator('a[href*="/studio/"]')
