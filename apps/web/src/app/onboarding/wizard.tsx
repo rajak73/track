@@ -69,7 +69,27 @@ const WHY: Record<Step, string> = {
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
-export function OnboardingWizard({ userName }: { userName: string }) {
+/** The draft holds the offerings as JSON in one key, because `data` is a flat string map. */
+function parseOfferings(raw: string | undefined): OfferingDraft[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? (parsed as OfferingDraft[]).filter((o) => typeof o?.name === "string" && o.name.trim())
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function OnboardingWizard({
+  userName,
+  additional = false,
+}: {
+  userName: string;
+  /** True on "Add a business": a finished draft is replaced rather than reopened. */
+  additional?: boolean;
+}) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [step, setStep] = useState<Step>("vertical");
@@ -79,27 +99,34 @@ export function OnboardingWizard({ userName }: { userName: string }) {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [busy, setBusy] = useState(false);
   const [resumed, setResumed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const loaded = useRef(false);
 
   // Load whatever she left behind. This is the whole point of the draft: a refresh, a closed tab
   // or a return the next day must not cost her the answers she already gave.
+  const load = useCallback(async () => {
+    setLoadFailed(false);
+    try {
+      const d = await api<Draft>(`/api/onboarding/draft${additional ? "?fresh=1" : ""}`);
+      setDraft(d);
+      setForm(d.data ?? {});
+      setOfferings(parseOfferings(d.data?.__offerings));
+      const done = new Set(d.completedSteps);
+      const next = d.steps.find((s) => !done.has(s)) ?? "review";
+      setStep(next);
+      if (d.completedSteps.length > 0) setResumed(true);
+    } catch {
+      // A spinner that never stops is a dead end: say what went wrong and give her the way out.
+      setLoadFailed(true);
+      setSaveState("error");
+    }
+  }, [additional]);
+
   useEffect(() => {
     if (loaded.current) return;
     loaded.current = true;
-    void (async () => {
-      try {
-        const d = await api<Draft>("/api/onboarding/draft");
-        setDraft(d);
-        setForm(d.data ?? {});
-        const done = new Set(d.completedSteps);
-        const next = d.steps.find((s) => !done.has(s)) ?? "review";
-        setStep(next);
-        if (d.completedSteps.length > 0) setResumed(true);
-      } catch {
-        setSaveState("error");
-      }
-    })();
-  }, []);
+    void load();
+  }, [load]);
 
   const definition: VerticalDefinition = verticalRegistry.get(draft?.vertical ?? "SALON");
   const steps = draft?.steps ?? ["vertical"];
@@ -156,7 +183,12 @@ export function OnboardingWizard({ userName }: { userName: string }) {
     setBusy(true);
     const target = steps[index + 1] ?? "review";
     const data = { ...form };
-    if (step === "offerings") data.__offeringCount = String(offerings.filter((o) => o.name).length);
+    if (step === "offerings") {
+      // Store the list itself, not only its length: coming back the next day must return her menu.
+      const kept = offerings.filter((o) => o.name.trim());
+      data.__offerings = JSON.stringify(kept);
+      data.__offeringCount = String(kept.length);
+    }
     const ok = await persist({ data, completeStep: step, currentStep: target });
     setBusy(false);
     if (ok) setStep(target);
@@ -182,7 +214,22 @@ export function OnboardingWizard({ userName }: { userName: string }) {
   }
 
   if (!draft)
-    return (
+    return loadFailed ? (
+      <Card className="my-10" data-testid="onboarding-load-error">
+        <CardContent className="space-y-3 p-6">
+          <p className="flex items-center gap-2 font-medium">
+            <CircleAlert className="text-destructive size-4" /> We could not open your setup
+          </p>
+          <p className="text-muted-foreground text-sm">
+            Nothing you entered has been lost — it is saved on our side. This is usually a dropped
+            connection.
+          </p>
+          <Button onClick={() => void load()} data-testid="onboarding-load-retry">
+            Try again
+          </Button>
+        </CardContent>
+      </Card>
+    ) : (
       <div className="text-muted-foreground flex items-center gap-2 py-16 text-sm">
         <Loader2 className="size-4 animate-spin" /> Loading your setup…
       </div>

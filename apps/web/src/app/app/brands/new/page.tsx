@@ -10,7 +10,7 @@ export default async function NewBrandPage() {
   if (!orgs[0]) redirect("/onboarding");
   return (
     <div className="mx-auto max-w-2xl px-5 sm:px-0">
-      <OnboardingWizard userName={user.name ?? ""} />
+      <OnboardingWizard userName={user.name ?? ""} additional />
     </div>
   );
 }

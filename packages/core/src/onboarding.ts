@@ -123,11 +123,37 @@ export function whatsappPreview(raw: string): { normalized: string; link: string
   return { normalized, link };
 }
 
-export async function getOrCreateDraft(userId: string): Promise<OnboardingDraftView> {
-  const row =
-    (await prisma.onboardingDraft.findUnique({ where: { userId } })) ??
-    (await prisma.onboardingDraft.create({ data: { userId } }));
-  return toView(row);
+export interface GetDraftOptions {
+  /**
+   * The owner is deliberately setting up ANOTHER business (§10). A draft that has already been
+   * turned into a brand is spent: reuse it and "Add a business" would silently rename the first
+   * one instead of creating a second. So a finished draft is cleared and a new one begun — while
+   * an unfinished one is still resumed, so a refresh halfway through does not cost her the answers.
+   */
+  startFresh?: boolean;
+}
+
+export async function getOrCreateDraft(
+  userId: string,
+  opts: GetDraftOptions = {},
+): Promise<OnboardingDraftView> {
+  const existing = await prisma.onboardingDraft.findUnique({ where: { userId } });
+  if (existing && opts.startFresh && existing.completedAt)
+    return toView(
+      await prisma.onboardingDraft.update({
+        where: { userId },
+        data: {
+          vertical: "SALON",
+          currentStep: "vertical",
+          completedSteps: [],
+          data: {},
+          // The organization stays: a second business belongs to the same account.
+          brandId: null,
+          completedAt: null,
+        },
+      }),
+    );
+  return toView(existing ?? (await prisma.onboardingDraft.create({ data: { userId } })));
 }
 
 export async function getDraft(userId: string): Promise<OnboardingDraftView | null> {
@@ -170,6 +196,41 @@ export async function saveDraft(
     },
   });
   return toView(row);
+}
+
+/** One thing the business sells, as held in the draft before any Offering row exists. */
+export interface DraftOffering {
+  name: string;
+  category?: string;
+  priceMin?: number | null;
+  priceMax?: number | null;
+}
+
+/**
+ * Where the draft keeps the list itself, not just its length.
+ *
+ * `data` is a flat string map on purpose, so the list is stored as JSON under one key. It has to
+ * be stored: keeping only a count meant an owner who closed the tab after typing her menu came
+ * back to an empty offerings step and finished setup with nothing to sell.
+ */
+export const DRAFT_OFFERINGS_KEY = "__offerings";
+
+export function offeringsFromDraft(data: Record<string, string>): DraftOffering[] {
+  const raw = data[DRAFT_OFFERINGS_KEY];
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((o): o is DraftOffering => typeof (o as DraftOffering)?.name === "string")
+      .filter((o) => o.name.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
+export function serializeOfferings(list: DraftOffering[]): string {
+  return JSON.stringify(list.filter((o) => o.name.trim()));
 }
 
 /** Where a returning owner should land: the first step they have not finished. */
@@ -217,8 +278,8 @@ function toView(row: {
   const definition = verticalRegistry.get(row.vertical);
   const data = (row.data ?? {}) as Record<string, string>;
   const steps = stepsFor(definition);
-  // Offerings live in their own table once a brand exists; before that the wizard keeps a count.
-  const offeringCount = Number(data.__offeringCount ?? 0);
+  // Offerings live in their own table once a brand exists; before that the draft holds the list.
+  const offeringCount = offeringsFromDraft(data).length || Number(data.__offeringCount ?? 0);
   const missing = missingForReadiness(definition, data, offeringCount);
   return {
     vertical: definition.key,
@@ -313,12 +374,12 @@ export async function completeOnboarding(
     });
   }
 
-  if (offerings.length)
-    await setOfferings(
-      userId,
-      brandId,
-      offerings.filter((o) => o.name.trim()),
-    );
+  // The client sends what it currently has on screen; the draft is the fallback, so finishing
+  // setup in a session that never re-opened the offerings step still saves what she typed.
+  const offeringList = (offerings.length ? offerings : offeringsFromDraft(d)).filter((o) =>
+    o.name.trim(),
+  );
+  if (offeringList.length) await setOfferings(userId, brandId, offeringList);
 
   // The vertical's own answers — booking number, store URL, cuisine — live on the brain, which is
   // what resolveDestinations() reads to work out where a tracked CTA should land.
@@ -350,6 +411,17 @@ export async function completeOnboarding(
       ...(d.brandTone ? { toneOfVoice: d.brandTone } : {}),
     },
   });
+
+  // A brand that has just been created has no brand-fit scores, so its trend feed would open on
+  // a wall of "Not yet scored for this brand" — the one thing that page exists to tell her. Fit is
+  // arithmetic over the brain we just wrote, not a model call, so it is cheap enough to do now.
+  // Never let it fail the setup: an unscored feed is a worse feed, not a broken account.
+  try {
+    const { scoreTrendsForBrand } = await import("./trends/service");
+    await scoreTrendsForBrand(brandId);
+  } catch {
+    // The nightly TREND_SCORING job will catch up.
+  }
 
   const offeringCount = await prisma.offering.count({ where: { brandId } });
   const missing = missingForReadiness(vertical, d, offeringCount);
