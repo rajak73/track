@@ -9,6 +9,7 @@ import {
   Copy,
   ExternalLink,
   History,
+  IndianRupee,
   Languages,
   Link2,
   Play,
@@ -19,7 +20,15 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
-import { CONTENT_FORMAT_META, CONTENT_FORMATS, LANGUAGES } from "@growthos/shared";
+import {
+  CONTENT_FORMAT_META,
+  CONTENT_FORMATS,
+  LANGUAGES,
+  can,
+  isClaimSafe,
+  type DataSourceClass,
+  type OrgRole,
+} from "@growthos/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -34,6 +43,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/app/status-badge";
+import { ProvenanceBadge, SimulatedDataNotice } from "@/components/app/provenance-badge";
+import { ReelPlanBreakdown, type ReelPlanView } from "@/components/app/reel-plan";
 import { PageHeader } from "@/components/app/page-header";
 import { ExportPanel } from "./export-panel";
 import { api, waitForJob } from "@/lib/fetcher";
@@ -66,6 +77,8 @@ interface Version {
   note: string | null;
   createdAt: string;
   localizedFromId: string | null;
+  /** How the reel is composed, carried over from the idea she approved (§25). */
+  reelPlan?: ReelPlanView | null;
 }
 interface Asset {
   id: string;
@@ -86,16 +99,22 @@ interface Publication {
   publishedAt: string | null;
   attempts: number;
   lastError: string | null;
+  /** Who actually published it: MOCK means nothing left GrowthOS (§18). */
+  providerKind: string;
+  publishMode: string;
   socialAccount: { platform: string; handle: string };
-  metrics: {
-    views: number;
-    likes: number;
-    comments: number;
-    shares: number;
-    saves: number;
-    linkClicks: number;
-    whatsappClicks: number;
-  }[];
+  metrics: MetricSnapshot[];
+}
+interface MetricSnapshot {
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  saves: number;
+  linkClicks: number;
+  whatsappClicks: number;
+  /** REAL means a platform reported it; anything else means nobody measured it. */
+  sourceClass: DataSourceClass;
 }
 export interface ContentView {
   id: string;
@@ -190,8 +209,10 @@ export function ContentEditor({
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [localizeOpen, setLocalizeOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
-  const canEdit = ["OWNER", "ADMIN", "EDITOR"].includes(role);
-  const canApprove = ["OWNER", "ADMIN", "EDITOR", "REVIEWER"].includes(role);
+  // Read from the same matrix the server enforces (§32). A hand-written role list here meant a
+  // form that looked editable to an EDITOR and rejected every save it made.
+  const canEdit = can(role as OrgRole, "content:update");
+  const canApprove = can(role as OrgRole, "content:approve");
   const dirty = v
     ? form.hook !== v.hook ||
       form.caption !== v.caption ||
@@ -301,6 +322,18 @@ export function ContentEditor({
         }
         actions={
           <>
+            {/* §23. Once it is out, the question stops being "what does it say" and becomes
+                "what did it earn". */}
+            {item.publishedAt ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link
+                  href={`/app/b/${brandId}/studio/${item.id}/results`}
+                  data-testid="see-results"
+                >
+                  <IndianRupee /> What this earned
+                </Link>
+              </Button>
+            ) : null}
             {canEdit && !locked ? (
               <Button
                 variant="outline"
@@ -768,7 +801,7 @@ export function ContentEditor({
                               : `Scheduled ${formatDateTime(p.scheduledFor, timezone)}`}{" "}
                             · attempts {p.attempts}
                           </span>
-                          {p.externalUrl ? (
+                          {p.externalUrl && p.providerKind !== "MOCK" ? (
                             <a
                               href={p.externalUrl}
                               className="text-primary ml-auto inline-flex items-center gap-1 text-xs hover:underline"
@@ -782,24 +815,17 @@ export function ContentEditor({
                         {p.lastError ? (
                           <p className="text-destructive mt-1 text-xs">{p.lastError}</p>
                         ) : null}
-                        {p.metrics[0] ? (
-                          <div className="mt-2 grid grid-cols-4 gap-2 text-center text-xs sm:grid-cols-7">
-                            {Object.entries({
-                              views: p.metrics[0].views,
-                              likes: p.metrics[0].likes,
-                              comments: p.metrics[0].comments,
-                              shares: p.metrics[0].shares,
-                              saves: p.metrics[0].saves,
-                              clicks: p.metrics[0].linkClicks,
-                              whatsapp: p.metrics[0].whatsappClicks,
-                            }).map(([k, val]) => (
-                              <div key={k} className="bg-muted rounded p-1.5">
-                                <div className="font-semibold">{val}</div>
-                                <div className="text-muted-foreground">{k}</div>
-                              </div>
-                            ))}
-                          </div>
+                        {p.providerKind === "MOCK" && p.status === "PUBLISHED" ? (
+                          <SimulatedDataNotice
+                            className="mt-2"
+                            data-testid="mock-publication-notice"
+                          >
+                            Nothing was posted to {labelize(p.platform)}. This account is a demo
+                            connection, so the post exists only inside GrowthOS. Connect the real
+                            account from Connections to publish for a customer to see.
+                          </SimulatedDataNotice>
                         ) : null}
+                        {p.metrics[0] ? <MetricGrid snapshot={p.metrics[0]} /> : null}
                         {(p.status === "FAILED" || p.status === "RETRYING") && canEdit ? (
                           <Button
                             size="sm"
@@ -929,6 +955,10 @@ export function ContentEditor({
               alreadyPublished={item.status === "PUBLISHED"}
             />
           ) : null}
+
+          {/* §25. She approved the idea on the strength of this breakdown; it follows the reel
+              into the editor rather than being left behind on the ideas screen. */}
+          {v?.reelPlan?.segments?.length ? <ReelPlanBreakdown plan={v.reelPlan} /> : null}
 
           {/* §20. The render truthfully falls back when no premium provider answers; saying so is
               the difference between a calm explanation and the owner wondering why her "premium"
@@ -1332,6 +1362,53 @@ function LinkForm({
       <Button className="w-full" disabled={!dest} onClick={() => onSubmit(kind, dest, label)}>
         Create link
       </Button>
+    </div>
+  );
+}
+
+/**
+ * A publication's latest metrics, split by who counted them (§18).
+ *
+ * Reach and engagement come from the platform — when a mock publisher stood in for it, nobody
+ * measured them and they are labelled rather than printed as fact. Clicks and WhatsApp taps are
+ * counted by our own redirect before the customer ever reaches the platform, so they are real
+ * whoever published the post, and they stay unqualified.
+ */
+function MetricGrid({ snapshot }: { snapshot: MetricSnapshot }) {
+  const measured = isClaimSafe(snapshot.sourceClass);
+  const reach = {
+    views: snapshot.views,
+    likes: snapshot.likes,
+    comments: snapshot.comments,
+    shares: snapshot.shares,
+    saves: snapshot.saves,
+  };
+  const ours = { clicks: snapshot.linkClicks, whatsapp: snapshot.whatsappClicks };
+  return (
+    <div className="mt-2 space-y-2" data-testid="publication-metrics">
+      <div className="flex items-center gap-2">
+        <span className="text-muted-foreground text-xs">Reach on the platform</span>
+        <ProvenanceBadge sourceClass={snapshot.sourceClass} />
+      </div>
+      <div className="grid grid-cols-5 gap-2 text-center text-xs">
+        {Object.entries(reach).map(([k, val]) => (
+          <div key={k} className="bg-muted rounded p-1.5">
+            <div className={cn("font-semibold", !measured && "text-muted-foreground")}>
+              {measured ? val : "—"}
+            </div>
+            <div className="text-muted-foreground">{k}</div>
+          </div>
+        ))}
+      </div>
+      <div className="text-muted-foreground text-xs">Counted by GrowthOS</div>
+      <div className="grid grid-cols-2 gap-2 text-center text-xs">
+        {Object.entries(ours).map(([k, val]) => (
+          <div key={k} className="bg-muted rounded p-1.5">
+            <div className="font-semibold">{val}</div>
+            <div className="text-muted-foreground">{k}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

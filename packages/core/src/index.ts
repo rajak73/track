@@ -15,6 +15,7 @@ export * from "./pilot-kpi";
 export * from "./pilot-ops";
 export * from "./export-publishing";
 export * from "./content-cost";
+export * from "./content-results";
 export * from "./premium-render";
 export * from "./provider-health";
 export * from "./real-customer-mode";
