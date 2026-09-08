@@ -35,7 +35,7 @@ export function ConnectAccount({
     setBusy(true);
     try {
       await api(`/api/brands/${brandId}/social-accounts`, { method: "POST", json: f });
-      toast.success("Account connected (mock publisher)");
+      toast.success("Demo account added. Nothing will be posted to the real platform.");
       setOpen(false);
       router.refresh();
     } catch (e) {
@@ -54,11 +54,17 @@ export function ConnectAccount({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Connect a social account</DialogTitle>
+          <DialogTitle>Add a demo account</DialogTitle>
+          {/*
+            §50. This button used to read "Continue with OAuth" whenever platform credentials were
+            configured — and then created exactly the same mock-backed account, because there is no
+            OAuth route in this codebase at all. An owner who pressed it believed her real Instagram
+            was linked and that her posts were going out. Say what actually happens.
+          */}
           <DialogDescription>
             {live
-              ? "OAuth flow available for this platform."
-              : "No platform credentials configured — a mock-backed account will be created so publishing, retries and metrics can be exercised end to end."}
+              ? "Platform credentials are configured, but linking a real account still needs the OAuth consent flow, which is not built yet. What this creates is a demo account: publishing, retries and metrics run end to end inside GrowthOS and nothing reaches the platform."
+              : "No platform credentials are configured. This creates a demo account: publishing, retries and metrics run end to end inside GrowthOS and nothing reaches the platform."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -77,9 +83,19 @@ export function ConnectAccount({
               placeholder="@yourbrand"
             />
           </div>
-          <Button className="w-full" onClick={connect} loading={busy} disabled={!f.handle}>
-            {live ? "Continue with OAuth" : "Connect (mock)"}
+          <Button
+            className="w-full"
+            onClick={connect}
+            loading={busy}
+            disabled={!f.handle}
+            data-testid="confirm-connect-account"
+          >
+            Add demo account
           </Button>
+          <p className="text-muted-foreground text-xs">
+            To publish for a customer to see, export the post from Studio and put it up yourself.
+            Real publishing is unlocked once platform review is complete — see Founder actions.
+          </p>
         </div>
       </DialogContent>
     </Dialog>
