@@ -129,6 +129,113 @@ function videoUsd(): number {
   return m.reels * m.premiumSecondsPerReel * priceOf(VIDEO_MODEL, "per_video_second")!.usd;
 }
 
+/**
+ * The two levers a plan actually sells, priced separately (§17).
+ *
+ * A finished reel and a premium AI second are different goods with costs an order of magnitude
+ * apart, and bundling them into one "reel" number is how a plan comes to promise volume it cannot
+ * fund. The creative router already prefers the business's own footage, so a reel built from her
+ * photos costs almost nothing beyond writing and rendering — the premium seconds are the bill.
+ */
+function unitCosts() {
+  const base = { ...MONTHLY_MIX, reels: 0, carousels: 0, images: 0 };
+  const fixedUsd = costFor(base).usd; // trend classification and anything else per-month
+  const oneReelNoPremium = costFor({
+    ...base,
+    reels: 1,
+    premiumSecondsPerReel: 0,
+  }).usd;
+  const perReelUsd = oneReelNoPremium - fixedUsd;
+  const perPremiumSecondUsd = priceOf(VIDEO_MODEL, "per_video_second")!.usd;
+  return {
+    fixedInr: round(fixedUsd * usdToInr, 2),
+    perReelInr: round(perReelUsd * usdToInr, 2),
+    perPremiumSecondInr: round(perPremiumSecondUsd * usdToInr, 2),
+  };
+}
+
+/** COGS for a month described as "this many finished reels, this many premium seconds". */
+function cogsInr(reels: number, premiumSeconds: number): number {
+  const u = unitCosts();
+  return round(u.fixedInr + reels * u.perReelInr + premiumSeconds * u.perPremiumSecondInr, 0);
+}
+
+const PRICE_POINTS_INR = [999, 1499, 1999, 2499, 4999, 5999];
+const REEL_VOLUMES = [4, 8, 10, 15, 20, 30, 50];
+
+function pricingMatrix() {
+  const u = unitCosts();
+  console.log("\nUNIT COSTS (the two things a plan sells)");
+  console.log(
+    `  Fixed per salon per month        ${fmt(u.fixedInr).padStart(9)}  trend classification etc.`,
+  );
+  console.log(
+    `  One finished reel, own footage   ${fmt(u.perReelInr).padStart(9)}  writing, voice, render, storage`,
+  );
+  console.log(
+    `  One premium AI second            ${fmt(u.perPremiumSecondInr).padStart(9)}  ${VIDEO_MODEL}`,
+  );
+  console.log(
+    `  → a 5s premium hook costs ${fmt(round(u.perPremiumSecondInr * 5, 0))}, which is ${Math.round((u.perPremiumSecondInr * 5) / u.perReelInr)}x the rest of the reel.`,
+  );
+
+  // How many reels each price can fund, at three premium policies.
+  for (const premiumPerReel of [0, 3, 5]) {
+    console.log(
+      `\nREELS A PRICE CAN FUND — ${premiumPerReel === 0 ? "her own footage only, no premium AI" : `${premiumPerReel}s premium AI per reel`}`,
+    );
+    const header = REEL_VOLUMES.map((v) => String(v).padStart(7)).join("");
+    console.log(`  price   ${header}`);
+    for (const price of PRICE_POINTS_INR) {
+      const cells = REEL_VOLUMES.map((reels) => {
+        const c = cogsInr(reels, reels * premiumPerReel);
+        const margin = Math.round(((price - c) / price) * 100);
+        return String(`${margin}%`).padStart(7);
+      }).join("");
+      console.log(`  ${fmt(price).padStart(7)} ${cells}`);
+    }
+    console.log("  (media/AI gross margin, before any support labour)");
+  }
+
+  // The allowance each price can carry at a chosen healthy margin.
+  const TARGET = Number(process.env.TARGET_GROSS_MARGIN ?? 0.7);
+  console.log(`\nSUSTAINABLE ALLOWANCE at ${Math.round(TARGET * 100)}% media/AI gross margin`);
+  console.log("  price     finished reels (own footage)   + premium AI seconds/month");
+  for (const price of PRICE_POINTS_INR) {
+    const budget = price * (1 - TARGET) - u.fixedInr;
+    if (budget <= 0) {
+      console.log(`  ${fmt(price).padStart(7)}   ${"—".padStart(27)}   ${"—".padStart(24)}`);
+      continue;
+    }
+    // Spend 60% of the budget on finished reels, 40% on premium seconds — a deliberate split so
+    // both levers are visible rather than one absorbing the whole budget.
+    const reels = Math.floor((budget * 0.6) / u.perReelInr);
+    const seconds = Math.floor((budget * 0.4) / u.perPremiumSecondInr);
+    console.log(
+      `  ${fmt(price).padStart(7)}   ${String(reels).padStart(27)}   ${String(seconds).padStart(24)}`,
+    );
+  }
+  console.log("  Support labour is NOT included — it is an input you set, not a provider cost.");
+}
+
+/** §41. What a cohort of salons costs, at the standard mix. */
+function capacityModel() {
+  const u = unitCosts();
+  const reels = MONTHLY_MIX.reels;
+  const premium = reels * MONTHLY_MIX.premiumSecondsPerReel;
+  const perSalon = cogsInr(reels, premium);
+  const infraInr = 3500;
+  console.log("\nCAPACITY (standard mix: 8 reels, 5s premium each)");
+  console.log("  salons   reels/mo   premium s/mo   AI+media COGS   + fixed infra   total");
+  for (const n of [5, 10, 20, 50, 100]) {
+    const cogs = perSalon * n;
+    console.log(
+      `  ${String(n).padStart(6)}   ${String(reels * n).padStart(8)}   ${String(premium * n).padStart(12)}   ${fmt(cogs).padStart(13)}   ${fmt(infraInr).padStart(13)}   ${fmt(cogs + infraInr).padStart(9)}`,
+    );
+  }
+  console.log(`  Fixed infrastructure is flat to ~100 salons. Support labour is separate.`);
+}
+
 function main() {
   const lines = monthlyLines();
   const aiUsd = lines.reduce((n, l) => n + l.usd, 0);
@@ -230,6 +337,9 @@ function main() {
     );
     console.log(`    or a 7s hook instead of 5s, exhausts the month.`);
   }
+
+  pricingMatrix();
+  capacityModel();
 
   console.log("\nHONESTY");
   console.log("  Every fal.ai and Sarvam rate is an ESTIMATE until a real invoice exists.");

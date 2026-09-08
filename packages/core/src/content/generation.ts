@@ -355,10 +355,11 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
   // The plan chosen at opportunity time is re-planned against today's budget so a render
   // can never exceed the premium ceiling just because it was queued earlier (RULE-03).
   const storedPlan = (version.reelPlan ?? null) as { premiumSeconds?: number } | null;
-  const premiumSeconds = Math.max(
-    0,
-    Number(storedPlan?.premiumSeconds ?? version.premiumSeconds ?? 0),
-  );
+  // reelPlan is JSON written by a model-planned route, so it is untrusted input by the time it
+  // gets here. Math.max(0, NaN) is NaN, and NaN then passes every downstream `>` comparison —
+  // including the premium cost ceiling. Anything non-finite means no premium footage.
+  const plannedSeconds = Number(storedPlan?.premiumSeconds ?? version.premiumSeconds ?? 0);
+  const premiumSeconds = Number.isFinite(plannedSeconds) ? Math.max(0, plannedSeconds) : 0;
   if (premiumSeconds > 0) await assertPremiumSeconds(style.organizationId, premiumSeconds);
   // Reserved, not yet spent. Premium seconds are only genuinely consumed if a premium provider
   // actually produces footage; on a fallback the reservation is released below rather than
