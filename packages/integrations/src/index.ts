@@ -6,4 +6,5 @@ export { SEED_TRENDS } from "./trends/seed-trends";
 export * from "./publishers";
 export * from "./whatsapp";
 export * from "./billing";
+export * from "./email";
 export * from "./brand-sources";

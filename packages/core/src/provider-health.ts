@@ -1,5 +1,10 @@
 import { aiStatus } from "./context";
-import { getWhatsAppProvider, getBillingProvider } from "@growthos/integrations";
+import {
+  getWhatsAppProvider,
+  getBillingProvider,
+  emailSendingAvailable,
+  s3Configured,
+} from "@growthos/integrations";
 import { readFalVideoConfig } from "@growthos/ai";
 
 /**
@@ -45,11 +50,12 @@ export interface ProviderHealth {
   needsExternalApproval: boolean;
 }
 
-/** Any one transactional email provider is enough. */
+/**
+ * Asked of the email factory, not re-derived from env names (§20). A key without EMAIL_FROM sends
+ * nothing, and this board must not report LIVE for a channel that cannot deliver.
+ */
 function emailConfigured(env: NodeJS.ProcessEnv): boolean {
-  return (
-    envSet("RESEND_API_KEY", env) || envSet("SMTP_URL", env) || envSet("POSTMARK_API_KEY", env)
-  );
+  return emailSendingAvailable(env);
 }
 
 function envSet(key: string, env: NodeJS.ProcessEnv): boolean {
@@ -211,12 +217,14 @@ export function getProviderHealth(env: NodeJS.ProcessEnv = process.env): Provide
       key: "storage",
       label: "Media storage",
       capability: "Rendered reels and uploaded assets",
-      state: env.STORAGE_DRIVER === "s3" && envSet("S3_BUCKET", env) ? "LIVE" : "DEGRADED",
-      activeProvider: env.STORAGE_DRIVER === "s3" && envSet("S3_BUCKET", env) ? "s3" : "local-disk",
-      detail:
-        env.STORAGE_DRIVER === "s3" && envSet("S3_BUCKET", env)
-          ? "Object storage configured."
-          : "Local disk. Media does not survive a container restart and will not scale past one instance.",
+      // Asked of the storage factory's own condition, not re-derived here (§12). Setting
+      // STORAGE_DRIVER=s3 and S3_BUCKET without credentials used to report "LIVE · s3" while
+      // every byte went to local disk.
+      state: s3Configured(env) ? "LIVE" : "DEGRADED",
+      activeProvider: s3Configured(env) ? "s3" : "local-disk",
+      detail: s3Configured(env)
+        ? "Object storage configured."
+        : "Local disk. Media does not survive a container restart and will not scale past one instance.",
       requires: ["STORAGE_DRIVER", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"],
       needsExternalApproval: false,
     },
@@ -231,8 +239,8 @@ export function getProviderHealth(env: NodeJS.ProcessEnv = process.env): Provide
       activeProvider: emailConfigured(env) ? "transactional-email" : "none",
       detail: emailConfigured(env)
         ? "Password reset links are emailed to the customer."
-        : "No email provider. Reset links are shown on screen in development; in production nothing is sent and an operator must reset the password.",
-      requires: ["RESEND_API_KEY", "SMTP_URL", "POSTMARK_API_KEY"],
+        : "No email provider (needs EMAIL_FROM plus RESEND_API_KEY or POSTMARK_API_KEY). Reset links are shown on screen in development; in production nothing is sent and an operator must reset the password.",
+      requires: ["EMAIL_FROM", "RESEND_API_KEY", "POSTMARK_API_KEY"],
       needsExternalApproval: false,
     },
   ];

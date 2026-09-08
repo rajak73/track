@@ -265,16 +265,33 @@ export function workspaceRoot(start = process.cwd()): string {
   return start;
 }
 
+/**
+ * Whether object storage will actually be used, answered by the same condition the factory uses.
+ *
+ * Provider health used to re-derive this from `STORAGE_DRIVER` and `S3_BUCKET` alone. Configure
+ * those two without credentials and the status board reported "LIVE · s3" while every byte was
+ * being written to a container's local disk — the one failure an operator most needs to see.
+ * Both callers now read this, so they cannot disagree.
+ */
+export function s3Configured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(
+    env.STORAGE_DRIVER === "s3" &&
+      env.S3_BUCKET &&
+      env.S3_ACCESS_KEY_ID &&
+      env.S3_SECRET_ACCESS_KEY,
+  );
+}
+
 let cached: StorageDriver | null = null;
 export function getStorage(env: NodeJS.ProcessEnv = process.env): StorageDriver {
   if (cached) return cached;
-  if (env.STORAGE_DRIVER === "s3" && env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY) {
+  if (s3Configured(env)) {
     cached = new S3StorageDriver({
-      bucket: env.S3_BUCKET,
+      bucket: env.S3_BUCKET!,
       region: env.S3_REGION ?? "auto",
       endpoint: env.S3_ENDPOINT,
-      accessKeyId: env.S3_ACCESS_KEY_ID,
-      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+      accessKeyId: env.S3_ACCESS_KEY_ID!,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY!,
       publicUrl: env.S3_PUBLIC_URL,
       appUrl: env.APP_URL ?? "http://localhost:3000",
     });
