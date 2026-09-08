@@ -78,6 +78,10 @@ export function RevenueActions({
           <DialogHeader>
             <DialogTitle>Revenue & lead webhooks</DialogTitle>
             <DialogDescription>
+              This page is for whoever looks after your website or booking software — hand it to
+              them. You do not need any of it to use GrowthOS.
+              <br />
+              <br />
               Sign the raw body with HMAC-SHA256 using WEBHOOK_SHARED_SECRET ({webhookSecretHint})
               and send it as <code>X-Webhook-Signature: sha256=…</code>. Razorpay uses its own
               signature header on <code>/api/webhooks/razorpay</code>.

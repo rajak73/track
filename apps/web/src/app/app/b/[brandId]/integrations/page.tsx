@@ -9,7 +9,7 @@ import {
 import {
   listSocialAccounts,
   authorizeBrand,
-  getProviderHealth,
+  getOwnerFacingProviders,
   withMediaUrls,
 } from "@growthos/core";
 import { getWhatsAppProvider } from "@growthos/integrations";
@@ -53,7 +53,7 @@ export default async function IntegrationsPage({
   const canManage = can(ctx.role, "integration:manage");
   // One source of truth for provider reality — the same function the doctor script and the
   // operator console read, rather than a second hand-maintained list that drifts from it.
-  const providers = getProviderHealth();
+  const ownerProviders = getOwnerFacingProviders();
   const wa = getWhatsAppProvider().name;
   const meta = Boolean(process.env.META_APP_ID);
   const yt = Boolean(process.env.YOUTUBE_CLIENT_ID);
@@ -86,10 +86,15 @@ export default async function IntegrationsPage({
                   )}
                   <div>
                     <div className="font-medium">@{a.handle}</div>
+                    {/* §51. This read "1,200 followers · mock publisher". Neither the number nor
+                        the phrase meant anything true to her: a demo connection has never spoken
+                        to Instagram, so it knows nothing about her audience. */}
                     <div className="text-muted-foreground text-xs">
-                      {a.followers.toLocaleString("en-IN")} followers ·{" "}
-                      {a.providerKind === "MOCK" ? "mock publisher" : "live"} · synced{" "}
-                      {a.lastSyncAt ? formatDateTime(a.lastSyncAt) : "never"}
+                      {a.providerKind === "MOCK"
+                        ? "Demo connection — nothing is posted to the real account"
+                        : `${a.followers.toLocaleString("en-IN")} followers · synced ${
+                            a.lastSyncAt ? formatDateTime(a.lastSyncAt) : "never"
+                          }`}
                     </div>
                   </div>
                 </div>
@@ -110,14 +115,15 @@ export default async function IntegrationsPage({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <MessageCircle className="size-4 text-emerald-600" /> WhatsApp approvals{" "}
+              <MessageCircle className="size-4 text-emerald-600" /> Approve ideas on WhatsApp{" "}
               <Badge variant={wa === "cloud" ? "success" : "warning"}>
-                {wa === "cloud" ? "Cloud API" : "Mock"}
+                {wa === "cloud" ? "Connected" : "Not connected"}
               </Badge>
             </CardTitle>
             <CardDescription>
-              Daily digest of opportunities; owners reply "approve 1" or tap buttons. Inbound
-              webhook: /api/webhooks/whatsapp
+              {wa === "cloud"
+                ? 'We send you a message each day with the ideas waiting for you. Reply "approve 1" and we start making it.'
+                : 'Once connected, we will send you a message each day with the ideas waiting for you, and you reply "approve 1". Until then, approve them here in Blitz.'}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -140,8 +146,8 @@ export default async function IntegrationsPage({
           <CardHeader>
             <CardTitle>Brand assets</CardTitle>
             <CardDescription>
-              Uploaded images and videos are used before any AI generation. PNG/JPG/WebP/MP4/MOV up
-              to 25 MB; type is sniffed server-side.
+              Your own photos and videos are always used before anything is generated — they are
+              what make a reel look like your salon. JPG, PNG, WebP, MP4 or MOV, up to 25 MB each.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -171,23 +177,20 @@ export default async function IntegrationsPage({
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2 text-sm">
-            {providers.map((p) => (
+            {/* §51. The owner-facing wording, not the operator's. `detail` names environment
+                variables — useful to whoever can fix it, and to her it is only plumbing. */}
+            {ownerProviders.map((p) => (
               <div
                 key={p.key}
                 className="flex items-start justify-between gap-3 rounded-md border px-3 py-2"
               >
                 <div className="min-w-0">
                   <div className="font-medium">{p.label}</div>
-                  <div className="text-muted-foreground text-xs">{p.capability}</div>
-                  <div className="text-muted-foreground mt-1 text-xs">{p.detail}</div>
+                  <div className="text-muted-foreground text-xs">{p.what}</div>
+                  <div className="text-muted-foreground mt-1 text-xs">{p.meaning}</div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <ProviderStateBadge state={p.state} />
-                  {p.needsExternalApproval ? (
-                    <span className="text-muted-foreground text-[11px]">
-                      needs platform approval
-                    </span>
-                  ) : null}
                 </div>
               </div>
             ))}
@@ -196,28 +199,31 @@ export default async function IntegrationsPage({
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Commerce & lead sources</CardTitle>
+            <CardTitle>Where your sales can come from</CardTitle>
             <CardDescription>
-              Adapters ready; connect when credentials are available. Webhooks work today.
+              If you already sell through one of these, we can count those sales as revenue against
+              the content that brought the customer in — without you typing them.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 *:min-w-0 sm:grid-cols-2 lg:grid-cols-4">
+            {/* §51. This said "Needs SHOPIFY_API_KEY" and "payment.captured → revenue". Both are
+                true and neither is a sentence a salon owner can do anything with. */}
             {[
               [
                 ShoppingBag,
                 "Shopify",
-                "Orders → revenue events (order.paid). Needs SHOPIFY_API_KEY.",
+                "Your Shopify orders become revenue against the reel that earned them. Not connected yet.",
               ],
-              [ShoppingBag, "WooCommerce", "Orders → revenue events. Needs WOOCOMMERCE_KEY."],
+              [ShoppingBag, "WooCommerce", "Same for a WooCommerce store. Not connected yet."],
               [
                 CreditCard,
                 "Razorpay",
-                "payment.captured → revenue + billing. Needs RAZORPAY keys.",
+                "Payments confirm themselves instead of you recording them by hand. Not connected yet.",
               ],
               [
                 Webhook,
-                "Custom webhook",
-                "Signed JSON to /api/webhooks/leads and /revenue. Works now.",
+                "Your own system",
+                "If you already have software that knows about your bookings, it can send them to us. Ask us to set this up.",
               ],
             ].map(([Icon, name, desc]) => {
               const I = Icon as typeof ShoppingBag;
