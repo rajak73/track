@@ -5,6 +5,7 @@ import {
   computeSupportIntensity,
   computeCreativeQuality,
   getPilotCockpit,
+  getPilotActivationReadiness,
   listPilotCohorts,
   getRealCustomerModeStatus,
   FUNNEL_STAGES,
@@ -56,6 +57,11 @@ export default async function PilotOpsPage({
     getRealCustomerModeStatus(),
   ]);
   const ai = aiStatus();
+  // §40. One deterministic answer per salon, derived from stored state, so activation stops being
+  // a judgement call assembled from four screens.
+  const activation = await Promise.all(
+    rows.map(async (r) => ({ row: r, readiness: await getPilotActivationReadiness(r.brandId) })),
+  );
 
   return (
     <div>
@@ -109,6 +115,54 @@ export default async function PilotOpsPage({
         />
       ) : (
         <>
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle>Can this salon go live?</CardTitle>
+              <CardDescription>
+                Derived from stored state, not from anyone&apos;s judgement. A blocker means a real
+                customer must not be switched on yet; items marked &ldquo;by hand&rdquo; can never
+                pass automatically because nothing in the database can prove a human did them.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {activation.map(({ row, readiness }) => (
+                <div key={row.brandId} className="rounded-lg border p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{row.brandName}</span>
+                    <Badge variant={readiness.ready ? "success" : "warning"}>
+                      {readiness.ready
+                        ? "Ready to activate"
+                        : `${readiness.blockers.length} blocker(s)`}
+                    </Badge>
+                    {readiness.warnings.length > 0 ? (
+                      <span className="text-muted-foreground text-xs">
+                        {readiness.warnings.length} warning(s)
+                      </span>
+                    ) : null}
+                  </div>
+                  <ul className="mt-2 space-y-1 text-xs">
+                    {readiness.items.map((i) => (
+                      <li key={i.key} className="flex gap-2">
+                        <span className={i.done ? "text-emerald-600" : "text-muted-foreground"}>
+                          {i.done ? "✓" : i.severity === "BLOCKER" ? "✗" : "!"}
+                        </span>
+                        <span>
+                          <span className={i.done ? "text-muted-foreground" : "font-medium"}>
+                            {i.label}
+                          </span>
+                          {i.manual ? (
+                            <span className="text-muted-foreground"> · by hand</span>
+                          ) : null}
+                          <span className="text-muted-foreground"> — {i.detail}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
           <Card className="mb-6">
             <CardHeader>
               <CardTitle>Pilot cockpit</CardTitle>
