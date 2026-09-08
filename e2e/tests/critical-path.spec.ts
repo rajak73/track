@@ -21,21 +21,32 @@ test.describe.serial("critical path", () => {
   test("create a new brand and build its Brand Brain", async ({ page }) => {
     await demoLogin(page);
     await page.goto("/app/brands/new");
-    await page.getByTestId("brand-name").fill(`E2E Salon ${suffix}`);
-    await page.locator("#industry").selectOption("SALON");
-    await page.locator("#city").selectOption("Hyderabad");
-    await page
-      .getByTestId("brand-description")
-      .fill(
-        "Unisex salon in Jubilee Hills. Keratin, bridal makeup, men's grooming. Bookings on WhatsApp.",
-      );
-    await page.getByTestId("onboarding-create-brand").click();
-    await page.waitForURL(/\/app\/b\/[^/]+\/opportunities/, { timeout: 170_000 });
+
+    // The setup flow asks what the vertical says to ask; a salon is asked for the booking number
+    // and locality that make attribution possible at all.
+    await page.getByTestId("vertical-SALON").click();
+    await page.getByTestId("onboarding-next").click();
+    await page.getByTestId("onboarding-name").fill(`E2E Salon ${suffix}`);
+    await page.getByTestId("onboarding-next").click();
+    await page.getByTestId("onboarding-location").fill("Jubilee Hills");
+    await page.getByTestId("onboarding-next").click();
+    await page.getByTestId("offering-add").click();
+    await page.getByTestId("offering-name-0").fill("Keratin treatment");
+    await page.getByTestId("offering-min-0").fill("3500");
+    await page.getByTestId("onboarding-next").click();
+    await page.getByTestId("onboarding-next").click(); // audience is optional
+    await page.getByLabel(/booking whatsapp/i).fill("9876543210");
+    await page.getByTestId("onboarding-next").click();
+    await page.getByTestId("onboarding-next").click(); // tone
+    await page.getByTestId("onboarding-next").click(); // assets → finish
+
+    await expect(page.getByTestId("readiness-summary")).toBeVisible({ timeout: 170_000 });
+    await page.getByTestId("onboarding-go").click();
+    await page.waitForURL(/\/app\/b\//, { timeout: 120_000 });
     brandId = page.url().match(/\/app\/b\/([^/?]+)/)![1]!;
-    await waitForHeading(page, "Blitz mode");
+
     await page.goto(`/app/b/${brandId}/brain`);
     await waitForHeading(page, "Brand Brain");
-    await expect(page.getByText("Completeness", { exact: true })).toBeVisible();
   });
 
   test("trend feed shows scored trends with brand fit", async ({ page }) => {
@@ -109,8 +120,8 @@ test.describe.serial("critical path", () => {
     await page.goto(`/app/b/${brandId}/integrations`);
     await page.getByTestId("connect-account").click();
     await page.getByPlaceholder("@yourbrand").fill(`e2e${suffix}`);
-    await page.getByRole("button", { name: /Connect \(mock\)|Continue with OAuth/ }).click();
-    await expect(page.getByText("Account connected")).toBeVisible();
+    await page.getByTestId("confirm-connect-account").click();
+    await expect(page.getByText(/Demo account added/i)).toBeVisible();
     await page.goto(`/app/b/${brandId}/studio`);
     await page.locator('a[href*="/studio/"]').first().click();
     await page.getByTestId("schedule-open").click();
@@ -121,7 +132,10 @@ test.describe.serial("critical path", () => {
     await page.reload();
     await expect(page.getByText(/Published \d/)).toBeVisible();
     await page.getByRole("tab", { name: "Publishing" }).click();
-    await expect(page.getByText("View post")).toBeVisible();
+    // §18. A demo publisher put nothing on Instagram, so there is no post to view and the card
+    // says so rather than offering a link that 404s.
+    await expect(page.getByTestId("mock-publication-notice")).toBeVisible();
+    await expect(page.getByText("View post")).toHaveCount(0);
   });
 
   test("tracking redirect records a click", async ({ request }) => {
@@ -160,6 +174,21 @@ test.describe.serial("critical path", () => {
     await page.goto(`/app/b/${brandId}`);
     // Renamed for the owner: "Revenue per reel", not "Revenue / published post".
     await expect(page.getByText(/Revenue per reel/i)).toBeVisible();
+  });
+
+  test("the top post answers what it earned, not what it says", async ({ page }) => {
+    await demoLogin(page);
+    await page.goto(`/app/b/${brandId}`);
+    // §23. Naming a top performer used to open a script editor. It opens the money now.
+    await page.locator('a[href*="/results"]').first().click();
+    await page.waitForURL(/\/results$/);
+    await expect(page.getByTestId("content-results")).toBeVisible();
+    await expect(page.getByText(/Revenue from this post/i)).toBeVisible();
+    await expect(page.getByText(/What it cost to make/i)).toBeVisible();
+    await expect(page.getByText("₹2,499").first()).toBeVisible();
+    // §18. Nothing was posted to a real platform, so the reach panel says so instead of
+    // printing numbers nobody measured.
+    await expect(page.getByTestId("results-unmeasured")).toBeVisible();
   });
 
   test("billing: mock checkout grants credits; team & admin pages load", async ({ page }) => {

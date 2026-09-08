@@ -8,11 +8,13 @@ test("signup creates an account and lands on onboarding", async ({ page }) => {
   await page.locator("#email").fill(email);
   await page.locator("#password").fill("password123");
   await page.getByTestId("signup-submit").click();
-  await page.waitForURL(/\/onboarding/, { timeout: 60_000 });
-  await expect(page.getByText("Set up your organization")).toBeVisible();
-  await page.locator("#orgName").fill("E2E Org");
-  await page.getByTestId("onboarding-create-org").click();
-  await expect(page.getByText("Add your first brand")).toBeVisible();
+  // Setup now opens by asking what kind of business this is, because everything it asks after
+  // that is decided by the answer. Wait on the wizard rather than on the load event: signup is a
+  // server action, so the move to /onboarding is a client navigation with no second document.
+  await expect(page.getByTestId("onboarding-wizard")).toBeVisible({ timeout: 120_000 });
+  expect(page.url()).toMatch(/\/onboarding/);
+  await expect(page.locator("h1")).toContainText(/what kind of business/i);
+  await expect(page.getByTestId("vertical-SALON")).toBeVisible();
 });
 
 test("unauthenticated users are redirected to login; other tenants' brands are not found", async ({
