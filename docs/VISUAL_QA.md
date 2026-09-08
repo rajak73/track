@@ -51,6 +51,34 @@ survives review.
 It also pins the Connections page to the five customer-facing states and checks the two
 capability sentences that must stay in her words.
 
+## Breakpoint sweep (added in the pilot UI phase)
+
+The previous phase inspected 390 and 1440. Six widths — **390, 430, 768, 1024, 1280, 1440** — across
+nine authenticated surfaces found three overflows that neither of those widths showed:
+
+| Width | Surface | Cause |
+|---|---|---|
+| 768, 1024, 1280 | Customers, Revenue | A regression introduced in the same phase: moving the scroll wrapper behind a condition left the desktop table with nowhere to go on a narrow laptop |
+| 390, 1024 | Editor | A grid child defaults to `min-width:auto`, so the four-tab strip sized to its triggers and pushed the column wider than the phone. `TabsList`'s own `max-w-full` had nothing to resolve against |
+
+Both are invisible at 390 and 1440 alone. That is the argument for the sweep.
+
+All six widths are now clean, and the check is pinned in
+`e2e/tests/content-creation.spec.ts` so it runs on every suite rather than when someone remembers.
+
+## Content-creation surfaces inspected
+
+| Surface | 1440 | 390 |
+|---|---|---|
+| Editor with storyboard | ✔ | ✔ |
+| Storyboard (component) | ✔ | ✔ |
+| Reel player | ✔ | ✔ |
+| Customers as cards | ✔ | ✔ (single card close-up) |
+
+Confirmed by looking: Devanagari renders correctly in storyboard captions and voiceover lines
+(`लिंक बायो में है`, `Made के लिए Indian skin, weather और budgets`), which is what the two-family
+font stack is for.
+
 ## What is not covered
 
 - **No pixel-level visual regression.** Screenshots were used to work, not stored as fixtures.

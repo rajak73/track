@@ -15,6 +15,9 @@ stands, with the evidence. **PASS** means a non-technical owner can do it today.
 | 7 | A user can understand a recommended content idea | PASS |
 | 8 | A user can approve it | PASS |
 | 9 | A user can view a preview | **PASS** |
+| 21 | A user understands what a reel will contain before paying for it | **PASS** |
+| 22 | A user knows what is happening while a reel is being made | **PASS** |
+| 23 | A user can work through a customer list on a phone | **PASS** |
 | 10 | A user can regenerate/localize without losing work | **PASS** |
 | 11 | A user sees actual estimated generation usage | **PASS** |
 | 12 | A user can generate and export | PASS |
@@ -27,7 +30,7 @@ stands, with the evidence. **PASS** means a non-technical owner can do it today.
 | 19 | A user can complete the critical flow on mobile | **PASS** |
 | 20 | A user never needs engineering terminology to finish | PARTIAL |
 
-**18 PASS · 2 PARTIAL · 0 FAIL.** Bold entries changed in the pilot UX closure phase.
+**21 PASS · 2 PARTIAL · 0 FAIL.** Bold entries changed in a UX phase; the last three were added in the pilot UI closure phase.
 
 ---
 
@@ -72,6 +75,20 @@ badge says saving / saved / could not save · retry and never claims a success i
 own photos, which are generated, and how many premium seconds that costs — is one component
 (`ReelPlanBreakdown`) rendered both on the ideas screen and in Studio, so approving and editing
 show the same explanation instead of the second one forgetting the first.
+
+**See the reel before paying for it (21).** The storyboard shows six cards — the time range, what
+is on screen, where the footage comes from and how many AI seconds it costs — above three numbers
+that answer "what am I paying for": your footage, AI video, text and template. Generated media in a
+demo workspace says it is simulated.
+
+**Know what is happening while it is made (22).** A stepper, never a percentage, because the
+backend knows four job states and nothing finer. STILL_RUNNING says the work continues, that
+leaving is safe, and not to restart it because that charges twice. A failure says her edits are
+saved and that she was not charged for what did not happen.
+
+**Work through customers on a phone (23).** A nine-column table becomes labelled cards below 768px
+without changing the markup, so semantics survive. Verified clean of horizontal overflow at 390,
+430, 768, 1024, 1280 and 1440.
 
 **Understand content-level ROI (17).** A top post opens on what it earned: revenue attributed to
 it, what it cost to make broken down by kind, net, return, cost per enquiry, and the taps GrowthOS
