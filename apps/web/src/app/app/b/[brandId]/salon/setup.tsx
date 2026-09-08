@@ -34,11 +34,15 @@ export function SalonSetup({
   initial,
   readiness,
   canEdit,
+  canEditDestination,
 }: {
   brandId: string;
   initial: SalonProfile;
   readiness: Readiness;
+  /** Keeping the menu current — an editor's job. */
   canEdit: boolean;
+  /** Moving the number every tracked customer is sent to — an owner's or admin's. */
+  canEditDestination: boolean;
 }) {
   const router = useRouter();
   const [p, setP] = useState<SalonProfile>(initial);
@@ -189,10 +193,19 @@ export function SalonSetup({
               <Input
                 value={p.bookingWhatsapp}
                 placeholder="98765 43210"
-                disabled={!canEdit}
+                disabled={!canEditDestination}
                 onChange={(e) => setP({ ...p, bookingWhatsapp: e.target.value })}
                 data-testid="salon-whatsapp"
               />
+              {/* Never render a control that cannot be saved. Editing the menu and moving the
+                  number customers are sent to are different jobs, so they are gated separately
+                  and the reason is stated rather than left to be discovered on save. */}
+              {canEdit && !canEditDestination ? (
+                <p className="text-muted-foreground text-xs" data-testid="destination-locked">
+                  Only an owner or admin can change where customers are sent. Ask them if this
+                  number is wrong.
+                </p>
+              ) : null}
               {!waValid ? (
                 <p className="text-destructive text-xs">
                   Enter a valid 10-digit Indian mobile number.

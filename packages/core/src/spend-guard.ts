@@ -1,5 +1,5 @@
 import { prisma } from "@growthos/db";
-import { AppError, round, USD_TO_INR } from "@growthos/shared";
+import { AppError, USD_TO_INR, currentEnvironment, round } from "@growthos/shared";
 import { readFalVideoConfig } from "@growthos/ai";
 
 /**
@@ -30,7 +30,10 @@ function envNumber(key: string, fallback: number): number {
  * a few dollars, not a few hundred.
  */
 export function spendLimits(env: NodeJS.ProcessEnv = process.env): SpendLimits {
-  const isProd = (env.APP_ENV ?? "").toLowerCase() === "production";
+  // Asked of the environment model, not of APP_ENV directly: a production deployment that sets
+  // only NODE_ENV used to fall through to the $5/day development cap, which would stop a pilot's
+  // generation on its first day.
+  const isProd = currentEnvironment(env) === "production";
   return {
     maxDailyUsd: envNumber("MAX_DAILY_PROVIDER_COST_USD", isProd ? 50 : 5),
     maxMonthlyBrandUsd: envNumber("MAX_MONTHLY_BRAND_PROVIDER_COST_USD", isProd ? 40 : 5),

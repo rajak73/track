@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { prisma } from "@growthos/db";
-import { AppError, ValidationError, createLogger } from "@growthos/shared";
+import { AppError, ValidationError, createLogger, isProductionLike } from "@growthos/shared";
 import { emailSendingAvailable, getEmailProvider, type EmailMessage } from "@growthos/integrations";
 import { hashPassword } from "./auth";
 
@@ -113,14 +113,20 @@ export async function requestPasswordReset(
     return { accepted: true, delivery: { channel: "none", sent: false } };
   }
 
-  if (env.APP_ENV === "production") {
+  // A reset link on screen is a bearer credential handed to whoever typed the address. It is a
+  // development convenience and nothing else, so the test is `isProductionLike()` — not a raw
+  // `APP_ENV === "production"`. That raw comparison was the only environment check in the repo
+  // bypassing the environment model, and with APP_ENV unset but NODE_ENV=production — an
+  // entirely ordinary deployment — every other guard read production while this one printed a
+  // working reset link for any address an attacker could guess.
+  if (isProductionLike(env)) {
     logger.error("password reset requested but no email provider is configured", {
       userId: user.id,
     });
     return { accepted: true, delivery: { channel: "none", sent: false } };
   }
 
-  // Development and staging: surface the link so the flow can actually be used and tested.
+  // Development and test only: surface the link so the flow can actually be used and tested.
   logger.warn("no email provider configured — password reset link issued locally", {
     userId: user.id,
     resetUrl,
@@ -196,7 +202,9 @@ function resetEmail(to: string, resetUrl: string, name: string | null): EmailMes
 
 function deliveryForMissingAccount(env: NodeJS.ProcessEnv): ResetDelivery {
   if (emailDeliveryConfigured(env)) return { channel: "email", sent: true };
-  if (env.APP_ENV === "production") return { channel: "none", sent: false };
+  // Must mirror the real path's environment test exactly, or the shape of the response tells an
+  // attacker whether the address belongs to an account.
+  if (isProductionLike(env)) return { channel: "none", sent: false };
   // Same shape as the real path, with no link — the caller cannot tell the difference.
   return { channel: "log", sent: false, resetUrl: "" };
 }

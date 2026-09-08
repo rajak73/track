@@ -107,6 +107,37 @@ describe("§3 password reset", () => {
     expect(res.delivery.sent).toBe(false);
   });
 
+  it("never puts a reset link on screen in a deployed environment, however it was labelled", async () => {
+    // The check used to be a raw `APP_ENV === "production"`. A deployment that sets only
+    // NODE_ENV — entirely ordinary — read as production everywhere else in the codebase while
+    // this flow printed a working reset link to anyone who typed a known address. Staging counts
+    // too: it is reachable, so a bearer credential must not be rendered there either.
+    for (const env of [
+      { NODE_ENV: "production" },
+      { APP_ENV: "production" },
+      { APP_ENV: "staging" },
+      { APP_ENV: "PRODUCTION" },
+    ] as NodeJS.ProcessEnv[]) {
+      const res = await requestPasswordReset("owner@test.in", { appUrl: APP, env });
+      expect(res.delivery.channel, JSON.stringify(env)).toBe("none");
+      expect(res.delivery).not.toHaveProperty("resetUrl");
+    }
+  });
+
+  it("tells an unknown address exactly what it tells a known one", async () => {
+    // Otherwise the shape of the response is an account-enumeration oracle.
+    for (const env of [
+      { APP_ENV: "development" },
+      { APP_ENV: "production" },
+    ] as NodeJS.ProcessEnv[]) {
+      const known = await requestPasswordReset("owner@test.in", { appUrl: APP, env });
+      const unknown = await requestPasswordReset("nobody-here@test.in", { appUrl: APP, env });
+      expect(unknown.accepted).toBe(known.accepted);
+      expect(unknown.delivery.channel).toBe(known.delivery.channel);
+      expect(unknown.delivery.sent).toBe(known.delivery.sent);
+    }
+  });
+
   it("records the request and the completion without the token", async () => {
     const token = await tokenFor("owner@test.in");
     await completePasswordReset(token, "audited-new-password");
