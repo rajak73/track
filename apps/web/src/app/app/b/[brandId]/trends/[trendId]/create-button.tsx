@@ -12,15 +12,29 @@ export function CreateFromTrend({ brandId, trendId }: { brandId: string; trendId
   async function run() {
     setBusy(true);
     try {
-      const job = await api<{ id: string }>(`/api/brands/${brandId}/opportunities/generate`, {
+      const res = await api<{
+        id: string;
+        created: number;
+        reason: "AT_LIMIT" | "NO_FIT" | null;
+      }>(`/api/brands/${brandId}/opportunities/generate`, {
         method: "POST",
         json: { limit: 2, trendId },
       });
-      const done = await waitForJob(job.id);
-      if (done.status === "SUCCESS") {
-        toast.success("Opportunity created — review it in Blitz");
+      // The ideas are already made by the time this returns; the job only rescores the feed.
+      await waitForJob(res.id);
+      if (res.created > 0) {
+        toast.success(
+          `${res.created} idea${res.created > 1 ? "s" : ""} created — review ${res.created > 1 ? "them" : "it"} in Blitz`,
+        );
         router.push(`/app/b/${brandId}/opportunities`);
-      } else toast.error(done.error ?? "Failed");
+        return;
+      }
+      // Nothing was created. Say which, and never send her to an unchanged queue (§30).
+      toast.warning(
+        res.reason === "AT_LIMIT"
+          ? "You already have the maximum number of ideas waiting. Approve or reject some in Blitz and try this trend again."
+          : "This trend is not a close enough fit for your business to build an idea from. Try one with a higher brand fit.",
+      );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed");
     } finally {

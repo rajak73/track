@@ -33,6 +33,11 @@ function legacyInventory(raw: unknown): {
   };
 }
 
+/** How many ideas are already waiting on a decision. The cap that silently returns nothing. */
+export async function countOpenProposed(brandId: string): Promise<number> {
+  return prisma.contentOpportunity.count({ where: { brandId, status: "PROPOSED" } });
+}
+
 export async function generateOpportunities(
   brandId: string,
   opts: { limit?: number; now?: Date; trendIds?: string[] } = {},
