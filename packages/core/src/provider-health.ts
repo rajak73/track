@@ -239,7 +239,7 @@ export function getProviderHealth(env: NodeJS.ProcessEnv = process.env): Provide
       activeProvider: emailConfigured(env) ? "transactional-email" : "none",
       detail: emailConfigured(env)
         ? "Password reset links are emailed to the customer."
-        : "No email provider (needs EMAIL_FROM plus RESEND_API_KEY or POSTMARK_API_KEY). Reset links are shown on screen in development; in production nothing is sent and an operator must reset the password.",
+        : "No email provider (needs EMAIL_FROM plus RESEND_API_KEY or POSTMARK_API_KEY). Reset links are shown on screen in development; in a deployed environment nothing is sent and an operator must issue a link from /admin → Customer account recovery.",
       requires: ["EMAIL_FROM", "RESEND_API_KEY", "POSTMARK_API_KEY"],
       needsExternalApproval: false,
     },

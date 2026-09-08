@@ -22,7 +22,7 @@ import {
 import { StatusBadge } from "@/components/app/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime, formatInr, labelize, timeAgo } from "@/lib/format";
-import { FlagToggle, JobActions } from "./actions";
+import { FlagToggle, IssueResetLink, JobActions } from "./actions";
 
 export const metadata = { title: "Admin" };
 
@@ -370,6 +370,19 @@ export default async function AdminPage() {
                 ))}
               </TableBody>
             </Table>
+          </CardContent>
+        </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Customer account recovery</CardTitle>
+            <CardDescription>
+              For a customer who cannot receive a reset email. Issues a single-use link valid for
+              one hour, recorded against you in the audit log. It hands over a link, never a
+              password — you should not know hers.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <IssueResetLink />
           </CardContent>
         </Card>
         <Card className="lg:col-span-2">
