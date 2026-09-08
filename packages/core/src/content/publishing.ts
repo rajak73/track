@@ -100,6 +100,9 @@ export async function processPublication(
         externalUrl: result.externalUrl,
         publishedAt: result.publishedAt,
         lastError: null,
+        // Which publisher actually did this, recorded at the moment it happened rather than
+        // re-derived later from an account that may since have been reconnected for real (§18).
+        providerKind: publisher.kind === "MOCK" ? "MOCK" : pub.socialAccount.providerKind,
       },
     });
     await prisma.trackingLink.updateMany({
@@ -204,10 +207,21 @@ export async function syncPublicationMetrics(publicationId: string) {
   const waClicks = pub.trackingLinks
     .filter((l) => l.kind === "WHATSAPP")
     .reduce((a, l) => a + l.clicks, 0);
+  // Where these numbers came from, recorded at the moment they are created (§18). The column
+  // existed and nothing ever wrote it, so every snapshot silently defaulted to MOCK while the
+  // dashboard summed it as though it were observed reach.
+  //
+  // EXPORT is its own case: the owner posted by hand, so GrowthOS never saw the post and any
+  // "reach" for it is invention rather than measurement.
+  const sourceClass =
+    pub.publishMode === "EXPORT" ? "USER_SUPPLIED" : publisher.kind === "MOCK" ? "MOCK" : "REAL";
   const snapshot = await prisma.postMetricSnapshot.create({
     data: {
       publicationId,
       ...m,
+      sourceClass,
+      // Tracked clicks are ours: they are counted by our own redirect before the customer ever
+      // reaches the platform, so they are real whoever published the post.
       linkClicks: Math.max(m.linkClicks, linkClicks),
       whatsappClicks: Math.max(m.whatsappClicks, waClicks),
     },

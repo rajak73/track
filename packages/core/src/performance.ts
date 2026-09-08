@@ -94,6 +94,9 @@ export async function syncPerformanceRecord(publicationId: string) {
     publishHourLocal: local.getHours(),
     publishWeekday: local.getDay(),
     objective: item.objective,
+    // Carry the reach provenance forward. Without it the aggregate layer cannot tell invented
+    // views from observed ones, which is how fabricated reach reached the dashboard (§18).
+    sourceClass: m?.sourceClass ?? "MOCK",
     views: m?.views ?? 0,
     watchTimeSec: m?.watchTimeSec ?? 0,
     likes: m?.likes ?? 0,

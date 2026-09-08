@@ -2,6 +2,7 @@ import { getBrandDashboard, authorizeBrand } from "@growthos/core";
 import { requireBrand, requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/app/page-header";
 import { StatCard } from "@/components/app/stat-card";
+import { SimulatedDataNotice } from "@/components/app/provenance-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarsChart, TimelineChart } from "@/components/app/charts";
 import { formatInr, formatNumber, percent, labelize } from "@/lib/format";
@@ -46,6 +47,20 @@ export default async function AnalyticsPage({
         description="Filter by date, platform, language and format. North-star metrics stay on top."
       />
       <AnalyticsFilters brandId={brandId} current={sp} />
+      {/* §18. Reach from a mock publisher, or from a post she published by hand, was never
+          observed by anyone. Saying so is the difference between a demo and a lie. */}
+      {c.simulatedPublications > 0 ? (
+        <SimulatedDataNotice className="mb-4" data-testid="simulated-reach-notice">
+          <span>
+            <strong>
+              {c.simulatedPublications} of your {c.published} posts have no measured reach.
+            </strong>{" "}
+            They were published through a demo connection or posted by you by hand, so views and
+            engagement below cover only the {c.observedPublications} we could actually measure. Your
+            clicks, enquiries, bookings and revenue are real for every post.
+          </span>
+        </SimulatedDataNotice>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Approval rate"

@@ -143,10 +143,15 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
           hint={`${c.whatsappClicks} WhatsApp clicks · ${c.linkClicks} link clicks`}
           icon={<UsersRound />}
         />
+        {/* Views are only ever the measured ones (§18); say so when some posts were not. */}
         <StatCard
           label="Reels published"
           value={formatNumber(c.published)}
-          hint={`${formatNumber(c.views)} views`}
+          hint={
+            c.simulatedPublications > 0
+              ? `${formatNumber(c.views)} measured views · ${c.simulatedPublications} not measured`
+              : `${formatNumber(c.views)} views`
+          }
           icon={<Zap />}
         />
       </div>
@@ -177,6 +182,16 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
             <CardDescription>
               {formatNumber(c.views)} views · {formatNumber(c.engagement)} engagements ·{" "}
               {c.whatsappClicks} WhatsApp clicks
+              {c.simulatedPublications > 0 ? (
+                <>
+                  {" "}
+                  <span className="text-amber-700 dark:text-amber-300">
+                    Views cover the {c.observedPublications} posts a platform measured;{" "}
+                    {c.simulatedPublications} went out through a demo connection or by hand. Leads
+                    and revenue cover all of them.
+                  </span>
+                </>
+              ) : null}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -223,10 +238,12 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
             {dash.top.content.length === 0 ? (
               <p className="text-muted-foreground text-sm">No published content in range.</p>
             ) : null}
+            {/* §23. Naming a top performer and then opening a script editor answered a question
+                she had not asked. This goes to what the post earned. */}
             {dash.top.content.map((t) => (
               <Link
                 key={t.id}
-                href={`${base}/studio/${t.id}`}
+                href={`${base}/studio/${t.id}/results`}
                 className="hover:bg-accent flex items-center justify-between gap-3 rounded-lg border p-2.5 text-sm"
               >
                 <div className="min-w-0">
