@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import Link from "next/link";
 
-export const metadata = { title: "Analytics" };
+export const metadata = { title: "Performance" };
 
 export default async function AnalyticsPage({
   params,
@@ -43,7 +43,7 @@ export default async function AnalyticsPage({
   return (
     <div>
       <PageHeader
-        title="Analytics"
+        title="Performance"
         description="Filter by date, platform, language and format. North-star metrics stay on top."
       />
       <AnalyticsFilters brandId={brandId} current={sp} />

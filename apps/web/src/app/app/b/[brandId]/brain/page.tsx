@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { BrainEditor } from "./editor";
 import { can } from "@growthos/shared";
 
-export const metadata = { title: "Brand Brain" };
+export const metadata = { title: "Your business" };
 
 export default async function BrainPage({ params }: { params: Promise<{ brandId: string }> }) {
   const user = await requireUser();
@@ -18,7 +18,7 @@ export default async function BrainPage({ params }: { params: Promise<{ brandId:
   return (
     <div>
       <PageHeader
-        title="Brand Brain"
+        title="Your business"
         description="Shared context for every trend score, hook, script, caption and localization. Edit anything — your edits always win over extraction."
       />
       {brain ? (

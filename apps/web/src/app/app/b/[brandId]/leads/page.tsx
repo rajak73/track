@@ -22,7 +22,7 @@ import { LeadNextAction } from "./lead-next-action";
 import { verticalLabels } from "@/lib/vertical";
 import { Badge } from "@/components/ui/badge";
 
-export const metadata = { title: "Leads" };
+export const metadata = { title: "Customers" };
 
 export default async function LeadsPage({
   params,
@@ -48,7 +48,7 @@ export default async function LeadsPage({
   return (
     <div>
       <PageHeader
-        title="Leads"
+        title="Customers"
         description="Every lead carries its attribution touches — first touch, last touch and the tracking link that brought it in."
         actions={
           canManage ? (

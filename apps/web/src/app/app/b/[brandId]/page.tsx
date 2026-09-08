@@ -163,10 +163,23 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
           value={formatInr(n.revenuePerPublished, { compact: true })}
           hint="attributed under last-touch"
         />
+        {/*
+          A return, not a percentage. This read "17190%" on the demo workspace — arithmetically
+          true (₹47.5K earned against ₹275 of credits) and completely unbelievable to look at, which
+          costs more trust than the number is worth. A multiple is the same fact in a form an owner
+          can hold, and it is capped in presentation rather than in value: past 100x the point is
+          "it cost almost nothing", not the digits.
+        */}
         <StatCard
-          label="Content ROI"
-          value={n.contentRoi == null ? "—" : `${Math.round(n.contentRoi * 100)}%`}
-          hint={`${c.creditsUsed} credits ≈ ${formatInr(c.generationCostInr, { compact: true })}`}
+          label="Return on what it cost"
+          value={
+            n.contentRoi == null
+              ? "—"
+              : n.contentRoi >= 100
+                ? "100×+"
+                : `${(n.contentRoi + 1).toFixed(1)}×`
+          }
+          hint={`${formatInr(c.generationCostInr, { compact: true })} spent making it`}
         />
         <StatCard
           label="Ideas approved"
@@ -207,8 +220,8 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>What the data says</CardTitle>
-            <CardDescription>Explainable insights from your performance dataset</CardDescription>
+            <CardTitle>What we noticed</CardTitle>
+            <CardDescription>What we noticed in your own results, and why</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {dash.insights.length === 0 ? (
@@ -232,7 +245,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
       <div className="mt-6 grid gap-6 *:min-w-0 lg:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle>Top content by leads</CardTitle>
+            <CardTitle>Posts that brought the most customers</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {dash.top.content.length === 0 ? (
@@ -268,14 +281,14 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
             <CardTitle>Upcoming</CardTitle>
             <CardDescription>
               {needsApproval > 0
-                ? `${needsApproval} item(s) need approval in Studio`
+                ? `${needsApproval} ${needsApproval === 1 ? "reel is" : "reels are"} waiting for your approval`
                 : "Scheduled publications"}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             {upcoming.length === 0 ? (
               <p className="text-muted-foreground text-sm">
-                Nothing scheduled. Approve an idea in Blitz to get started.
+                Nothing scheduled yet. Approve an idea to get started.
               </p>
             ) : null}
             {upcoming.map((u) => (
@@ -298,7 +311,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Best formats & languages</CardTitle>
+            <CardTitle>What works best for you</CardTitle>
             <CardDescription>Average leads per post</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">

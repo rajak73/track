@@ -19,3 +19,5 @@ test-results/
 e2e/.auth/
 .DS_Store
 *.tsbuildinfo
+# Throwaway local scripts used while working on the UI.
+*-tmp.mjs

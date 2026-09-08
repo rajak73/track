@@ -140,7 +140,7 @@ test.describe.serial("multi-vertical", () => {
   test("navigation and leads copy follow the vertical, not the pilot", async ({ page }) => {
     await demoLogin(page);
     await page.goto(`/app/b/${d2cId}/leads`);
-    await waitForHeading(page, "Leads");
+    await waitForHeading(page, "Customers");
     await expect(page.getByTestId("record-booking")).toHaveText(/Mark purchased/);
     // The vertical's own setup entry, never the pilot's.
     const nav = await page.locator("nav").first().innerText();
