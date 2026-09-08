@@ -26,8 +26,71 @@ export const CONFIG_TIERS = [
   "OPTIONAL_PROVIDER",
   "REQUIRED_FOR_REAL_CUSTOMER_MODE",
   "REQUIRED_FOR_LIVE_PUBLISHING",
+  /** Only meaningful when running the test suite or a demo deployment. */
+  "TEST_ONLY",
 ] as const;
 export type ConfigTier = (typeof CONFIG_TIERS)[number];
+
+/**
+ * A provider is configured as a set, not as a pile of independent keys.
+ *
+ * Half a provider is worse than none: it reads as configured, passes a key-presence check, and
+ * then does nothing at the moment it is needed — object storage silently writing to local disk,
+ * an API key that every email provider rejects for want of a sender, a Razorpay key that cannot
+ * verify the webhook it depends on. Each group below says: if any of `whenAnyOf` is set, all of
+ * `requires` must be too.
+ */
+interface ProviderGroup {
+  name: string;
+  whenAnyOf: string[];
+  requires: string[];
+  /** What stops working when the group is incomplete. */
+  consequence: string;
+  /** True when an incomplete group must stop a production-like boot rather than warn. */
+  blocksProductionBoot: boolean;
+}
+
+export const PROVIDER_GROUPS: ProviderGroup[] = [
+  {
+    name: "Object storage",
+    whenAnyOf: ["S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"],
+    requires: ["S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"],
+    consequence:
+      "getStorage() silently returns the local-disk driver, so rendered media is written to a container filesystem that does not survive a restart",
+    blocksProductionBoot: true,
+  },
+  {
+    name: "Transactional email",
+    whenAnyOf: ["RESEND_API_KEY", "POSTMARK_API_KEY"],
+    requires: ["EMAIL_FROM"],
+    consequence:
+      "every provider rejects a message with no sender, so password reset silently has no delivery",
+    blocksProductionBoot: false,
+  },
+  {
+    name: "Razorpay",
+    whenAnyOf: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"],
+    requires: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"],
+    consequence:
+      "checkout cannot complete, or a payment webhook cannot be verified and verified revenue would be indistinguishable from a forged one",
+    blocksProductionBoot: true,
+  },
+  {
+    name: "Meta publishing",
+    whenAnyOf: ["META_APP_ID", "META_APP_SECRET"],
+    requires: ["META_APP_ID", "META_APP_SECRET"],
+    consequence: "the Instagram publisher cannot authenticate and falls back to the mock",
+    blocksProductionBoot: false,
+  },
+  {
+    name: "WhatsApp Cloud messaging",
+    whenAnyOf: ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"],
+    requires: ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET"],
+    consequence:
+      "outbound digests cannot be sent, or an inbound webhook cannot be verified. Tracked WhatsApp click attribution does not use any of these and keeps working",
+    blocksProductionBoot: false,
+  },
+];
 
 interface ConfigEntry {
   key: string;
@@ -126,6 +189,20 @@ export const CONFIG_SPEC: ConfigEntry[] = [
     what: "S3-compatible endpoint (required for R2)",
     validate: (v) => isUrl(v, ["https:", "http:"]),
   },
+  {
+    key: "S3_PUBLIC_URL",
+    tier: "OPTIONAL_PROVIDER",
+    what: "CDN base for objects served publicly; without it private media is proxied via /media",
+    validate: (v) => isUrl(v, ["https:", "http:"]),
+  },
+  {
+    key: "EMAIL_FROM",
+    tier: "OPTIONAL_PROVIDER",
+    what: 'Verified sender, e.g. "GrowthOS <hello@yourdomain.in>"',
+    validate: (v) => (/.+@.+\..+/.test(v) ? null : "must contain an email address"),
+  },
+  { key: "RESEND_API_KEY", tier: "OPTIONAL_PROVIDER", what: "Resend transactional email" },
+  { key: "POSTMARK_API_KEY", tier: "OPTIONAL_PROVIDER", what: "Postmark transactional email" },
   { key: "ANTHROPIC_API_KEY", tier: "OPTIONAL_PROVIDER", what: "Anthropic LLM (preferred)" },
   { key: "OPENAI_API_KEY", tier: "OPTIONAL_PROVIDER", what: "OpenAI LLM (fallback)" },
   { key: "FAL_KEY", tier: "OPTIONAL_PROVIDER", what: "fal.ai image and premium video" },
@@ -141,6 +218,19 @@ export const CONFIG_SPEC: ConfigEntry[] = [
     tier: "OPTIONAL_PROVIDER",
     what: "WhatsApp Cloud API token (tracked click links do not need this)",
   },
+  {
+    key: "WHATSAPP_PHONE_NUMBER_ID",
+    tier: "OPTIONAL_PROVIDER",
+    what: "WhatsApp Cloud sender id",
+  },
+  {
+    key: "TEST_DATABASE_URL",
+    tier: "TEST_ONLY",
+    what: "Database the integration suite truncates between runs",
+    validate: (v) => isUrl(v, ["postgres:", "postgresql:"]),
+  },
+  { key: "DEMO_EMAIL", tier: "TEST_ONLY", what: "Seeded demo login" },
+  { key: "DEMO_PASSWORD", tier: "TEST_ONLY", what: "Seeded demo password" },
 ];
 
 export interface ConfigCheck {
@@ -178,6 +268,15 @@ export interface ConfigReport {
 function present(env: NodeJS.ProcessEnv, key: string): boolean {
   const v = env[key];
   return typeof v === "string" && v.trim().length > 0;
+}
+
+/** The exact condition `getStorage()` branches on, so config and runtime cannot disagree. */
+function s3Complete(env: NodeJS.ProcessEnv): boolean {
+  return (
+    present(env, "S3_BUCKET") &&
+    present(env, "S3_ACCESS_KEY_ID") &&
+    present(env, "S3_SECRET_ACCESS_KEY")
+  );
 }
 
 export function resolvePaymentMode(env: NodeJS.ProcessEnv = process.env): PaymentMode {
@@ -250,6 +349,32 @@ export function validateConfig(env: NodeJS.ProcessEnv = process.env): ConfigRepo
     }
     return { key: entry.key, tier: entry.tier, what: entry.what, present: isPresent, ok, message };
   });
+
+  // --- Half-configured providers ----------------------------------------------------------
+  // Checked before the mode combinations below, because a half-configured provider is why a mode
+  // ends up wrong in the first place.
+  for (const group of PROVIDER_GROUPS) {
+    const anySet = group.whenAnyOf.some((k) => present(env, k));
+    if (!anySet) continue;
+    const missing = group.requires.filter((k) => !present(env, k));
+    if (missing.length === 0) continue;
+    const message = `${group.name} is half configured: ${missing.join(", ")} ${
+      missing.length === 1 ? "is" : "are"
+    } missing. Without ${missing.length === 1 ? "it" : "them"}, ${group.consequence}.`;
+    if (productionLike && group.blocksProductionBoot) blockers.push(message);
+    else warnings.push(message);
+  }
+
+  // Credentials that exist but are not switched on. Not an error — someone may be staging a
+  // change — but it is the difference between "media is on R2" and "media is on this container".
+  if (modes.storage === "local" && present(env, "S3_BUCKET"))
+    warnings.push(
+      "S3 credentials are present but STORAGE_DRIVER is not s3, so object storage is not in use.",
+    );
+  if (modes.storage === "s3" && !s3Complete(env))
+    (productionLike ? blockers : warnings).push(
+      "STORAGE_DRIVER is s3 but the bucket or its credentials are missing, so getStorage() falls back to local disk without saying so.",
+    );
 
   // --- Forbidden combinations -------------------------------------------------------------
   if (productionLike && modes.demo)

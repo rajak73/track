@@ -4,9 +4,12 @@ node_modules
 dist
 coverage
 *.log
+# Every local env file, however it is named. The narrow list here previously matched .env,
+# .env.local and .env.*.local only — so a .env.staging or .env.production created during
+# deployment work would have been committed with its secrets.
 .env
-.env.*.local
-.env.local
+.env.*
+!.env.example
 # Anchored: an unanchored "storage/" also matched packages/integrations/src/storage,
 # silently keeping the storage driver source out of version control.
 /storage/

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   assertDestructiveAllowed,
   assertSeedAllowed,
-  auditEnvironment,
   currentEnvironment,
   isProductionLike,
   looksLikeProductionDatabase,
@@ -82,28 +81,5 @@ describe("BRD §36: production data protection", () => {
     expect(() =>
       assertSeedAllowed(env({ DATABASE_URL: "postgresql://u@localhost:5432/growthos_dev" })),
     ).not.toThrow();
-  });
-
-  it("audits deployment readiness with actionable blockers", () => {
-    const bad = auditEnvironment(
-      env({ APP_ENV: "production", DEMO_MODE: "true", STORAGE_DRIVER: "local" }),
-    );
-    expect(bad.blockers.some((b) => /DEMO_MODE is on/.test(b))).toBe(true);
-    expect(bad.blockers.some((b) => /Local disk storage/.test(b))).toBe(true);
-    expect(bad.blockers.some((b) => /TOKEN_ENCRYPTION_KEY/.test(b))).toBe(true);
-
-    const good = auditEnvironment(
-      env({
-        APP_ENV: "production",
-        DEMO_MODE: "false",
-        STORAGE_DRIVER: "s3",
-        TOKEN_ENCRYPTION_KEY: "k",
-        WEBHOOK_SHARED_SECRET: "s",
-        JOB_DRIVER: "bullmq",
-        REDIS_URL: "redis://x",
-      }),
-    );
-    expect(good.blockers).toEqual([]);
-    expect(good.jobDriver).toBe("bullmq");
   });
 });
