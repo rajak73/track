@@ -3,18 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  Bookmark,
-  Check,
-  Clock,
-  Coins,
-  Film,
-  Info,
-  Pencil,
-  RefreshCw,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { Bookmark, Check, Clock, Coins, Info, Pencil, RefreshCw, Sparkles, X } from "lucide-react";
 import {
   REJECTION_REASONS,
   REJECTION_REASON_LABELS,
@@ -39,6 +28,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { api, waitForJob } from "@/lib/fetcher";
 import { labelize } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { ReelPlanBreakdown } from "@/components/app/reel-plan";
 
 export interface Opp {
   id: string;
@@ -415,57 +405,7 @@ export function Blitz({
                 ) : null}
               </Card>
               {current.scoreBreakdown.reelPlan ? (
-                <Card className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-sm font-semibold">
-                      <Film className="text-primary size-4" /> How this{" "}
-                      {current.scoreBreakdown.reelPlan.totalDurationSec}s Reel is built
-                    </div>
-                    <span className="text-muted-foreground text-xs font-medium">
-                      {current.scoreBreakdown.reelPlan.premiumSeconds}s premium footage
-                    </span>
-                  </div>
-                  <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full">
-                    {current.scoreBreakdown.reelPlan.segments.map((seg, i) => (
-                      <div
-                        key={i}
-                        className={cn(
-                          "h-full",
-                          seg.premiumSeconds > 0
-                            ? "bg-primary"
-                            : seg.source.startsWith("BRAND")
-                              ? "bg-emerald-500"
-                              : seg.source === "AI_IMAGE"
-                                ? "bg-sky-400"
-                                : "bg-muted-foreground/40",
-                        )}
-                        style={{
-                          width: `${(seg.durationSec / current.scoreBreakdown.reelPlan!.totalDurationSec) * 100}%`,
-                        }}
-                        title={`${seg.role}: ${seg.reason}`}
-                      />
-                    ))}
-                  </div>
-                  <ul className="text-muted-foreground mt-3 space-y-1 text-xs">
-                    {current.scoreBreakdown.reelPlan.segments.map((seg, i) => (
-                      <li key={i} className="flex justify-between gap-2">
-                        <span>
-                          <b className="text-foreground">{labelize(seg.role)}</b> ·{" "}
-                          {seg.durationSec}s · {labelize(seg.source)}
-                        </span>
-                        {seg.premiumSeconds > 0 ? (
-                          <span className="text-primary shrink-0">
-                            {seg.premiumSeconds}s premium
-                          </span>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-muted-foreground mt-2 text-[11px]">
-                    A 30-second Reel is not 30 seconds of AI video. Premium footage is metered
-                    against your monthly allowance.
-                  </p>
-                </Card>
+                <ReelPlanBreakdown plan={current.scoreBreakdown.reelPlan} />
               ) : null}
               <Card className="text-muted-foreground p-4 text-xs">
                 <div className="text-foreground mb-1 text-sm font-semibold">
