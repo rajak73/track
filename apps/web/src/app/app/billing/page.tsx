@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime, formatInr, labelize } from "@/lib/format";
 import { PlanCard, PackButton } from "./actions";
+import { can } from "@growthos/shared";
 
 export const metadata = { title: "Billing & credits" };
 
@@ -27,7 +28,7 @@ export default async function BillingPage() {
     getBillingOverview(user.id, org.id),
     getCreditLedger(org.id, 40),
   ]);
-  const canBill = ["OWNER", "ADMIN"].includes(org.role);
+  const canBill = can(org.role, "org:billing");
   return (
     <div>
       <PageHeader

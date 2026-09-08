@@ -4,6 +4,7 @@ import { requireBrand, requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/app/page-header";
 import { verticalLabels } from "@/lib/vertical";
 import { OfferingsEditor } from "./offerings-editor";
+import { can } from "@growthos/shared";
 
 export const metadata = { title: "Business setup" };
 
@@ -44,7 +45,7 @@ export default async function SetupPage({ params }: { params: Promise<{ brandId:
         categories={profile.vertical.offeringCategories}
         examples={profile.vertical.exampleOfferings}
         readiness={readiness}
-        canEdit={["OWNER", "ADMIN", "EDITOR"].includes(ctx.role)}
+        canEdit={can(ctx.role, "brand:update")}
       />
     </div>
   );

@@ -22,6 +22,7 @@ import { StatusBadge } from "@/components/app/status-badge";
 import { ProviderStateBadge } from "@/components/app/provider-state";
 import { ConnectAccount, DisconnectAccount, WhatsAppPanel, AssetUploader } from "./actions";
 import { formatDateTime } from "@/lib/format";
+import { can } from "@growthos/shared";
 
 export const metadata = { title: "Integrations" };
 
@@ -49,7 +50,7 @@ export default async function IntegrationsPage({
       })
       .then(withMediaUrls),
   ]);
-  const canManage = ["OWNER", "ADMIN"].includes(ctx.role);
+  const canManage = can(ctx.role, "integration:manage");
   // One source of truth for provider reality — the same function the doctor script and the
   // operator console read, rather than a second hand-maintained list that drifts from it.
   const providers = getProviderHealth();

@@ -19,6 +19,7 @@ import { revenueClaim } from "@growthos/analytics";
 import { ProvenanceBadge } from "@/components/app/provenance-badge";
 import { RevenueActions } from "./actions";
 import { Badge } from "@/components/ui/badge";
+import { can } from "@growthos/shared";
 
 export const metadata = { title: "Revenue attribution" };
 
@@ -31,7 +32,7 @@ export default async function RevenuePage({ params }: { params: Promise<{ brandI
     getRevenueAttribution(user.id, brandId),
     listLeads(user.id, brandId),
   ]);
-  const canManage = ["OWNER", "ADMIN", "EDITOR"].includes(ctx.role);
+  const canManage = can(ctx.role, "revenue:manage");
   return (
     <div>
       <PageHeader

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { UsersRound } from "lucide-react";
 import { getBusinessProfile, listLeads, authorizeBrand } from "@growthos/core";
-import { LEAD_STATUSES, type LeadStatus } from "@growthos/shared";
+import { LEAD_STATUSES, can, type LeadStatus } from "@growthos/shared";
 import { requireBrand, requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/app/page-header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -44,7 +44,7 @@ export default async function LeadsPage({
   const labels = verticalLabels(profile.vertical.key);
   const all = status ? await listLeads(user.id, brandId) : leads;
   const converted = all.filter((l) => l.status === "CONVERTED").length;
-  const canManage = ["OWNER", "ADMIN", "EDITOR"].includes(ctx.role);
+  const canManage = can(ctx.role, "lead:manage");
   return (
     <div>
       <PageHeader

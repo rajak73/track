@@ -1,5 +1,5 @@
 import { prisma } from "@growthos/db";
-import { ROLE_PERMISSIONS, PLANS } from "@growthos/shared";
+import { PLANS, ROLE_PERMISSIONS, can } from "@growthos/shared";
 import { requireUser, getWorkspaceContext } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/app/page-header";
@@ -35,7 +35,7 @@ export default async function TeamPage() {
       orderBy: { createdAt: "desc" },
     }),
   ]);
-  const canManage = ["OWNER", "ADMIN"].includes(org.role);
+  const canManage = can(org.role, "members:manage");
   const plan = PLANS[org.subscription?.plan ?? "FREE"];
   return (
     <div>
