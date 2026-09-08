@@ -1,15 +1,22 @@
 # Pilot readiness
 
 Whether GrowthOS can carry a real paying salon today, judged against the code. Updated at the end
-of the pilot UX closure phase.
+of the provider-activation phase.
 
 ## Verdict
 
-**Ready in code; blocked on credentials and counsel.** Every customer-blocking defect we could
-reproduce is fixed. Setup now collects the fields attribution depends on, survives being left, and
-is driven by the vertical rather than by a salon script. What remains between here and a paying
-pilot is entirely external: provider credentials, Meta App Review, an email sender, legal sign-off
-and a host.
+**Pilot infrastructure ready; blocked on credentials and counsel.** Every customer-blocking defect
+is fixed, and the machinery for switching providers on is built and proven: activation is a key
+plus one command, with a smoke target per provider that proves the *product* works rather than
+that the key parses.
+
+**No provider credential exists in this repository.** Nothing could be activated in this phase, so
+every provider remains MOCK or NOT_CONFIGURED and says so on every surface. That is the honest
+state, not a failure of the phase — see [PROVIDER_ACTIVATION.md](PROVIDER_ACTIVATION.md) for what
+each one becomes and how to prove it.
+
+What remains between here and a paying pilot is entirely external: provider credentials, Meta App
+Review, an email sender, legal sign-off and a hosting account.
 
 ## What is ready
 
@@ -35,7 +42,13 @@ and a host.
 | Per-content ROI | A top post opens on what it earned: revenue, cost by kind, net, return, cost per enquiry, and reach only where a platform measured it. |
 | A guess vs an answer | Brand Brain fields a model filled in are labelled "AI guess" and listed in a banner until she confirms them. Pressing Save does not silently confirm what she never read. |
 | Premium seconds | Seconds bought in a credit pack survive a plan change and a period roll; the plan allowance is spent first. |
-| Who may edit what | Every screen asks the shared permission matrix. A unit test fails the build if a screen writes its own role list again. |
+| Who may edit what | Every screen asks the shared permission matrix. A unit test fails the build if a screen writes its own role list again. An editor — the default invite role — can keep the service menu without being handed the Brand Brain, the booking number or asset uploads. |
+| Turning a provider on | `pnpm smoke:provider:<name>` per provider, opt-in, outside CI, cost-bounded. A provider is not activated because a key exists, only because the smoke run passed. |
+| Knowing the configuration is sane | One derivation — `validateConfig()` — shared by the boot guard, `pnpm doctor` and every status surface. Half-configured providers are refused rather than left to read as configured and do nothing. |
+| Being supervised | Web and worker both serve liveness and readiness. Readiness covers database, storage and the queue; unconfigured and externally blocked providers are listed as degraded and never fail the probe. |
+| The queue under load and failure | Proven against a real worker process by `pnpm check:queue`. An unreachable Redis fails fast instead of hanging the request, the work stays on the record, and the worker re-dispatches it when Redis returns. |
+| Getting the data back | `pnpm check:backup` dumps, restores into a throwaway database and compares row counts and attribution integrity. Object-storage recovery is **untested** — there is no object storage to test. |
+| Deciding a salon is ready | Twelve items derived from stored state, shown per salon in the operator cockpit. Counsel approval cannot be substituted by an operator's; items only a human can establish never auto-pass. |
 
 ## What is not ready
 
@@ -44,6 +57,8 @@ and a host.
 | **No provider credentials** | LLM, video, TTS, YouTube, payments are all mock. The loop is real; the creative input is not. | External |
 | **Instagram publishing** | Blocked on Meta App Review. Export-first is the working path. | External |
 | **No email provider** | Password reset links cannot be delivered in production. The sender is implemented (Resend or Postmark, plus `EMAIL_FROM`); without both halves the product reports the channel as unconfigured rather than claiming a link was sent. | External |
+| **No staging host** | Configuration is proven — the exact environment STAGING_SETUP prescribes is a unit-test fixture asserted to boot, and five ways of getting it wrong are asserted to be refused. No hosting account exists, so nothing has been deployed. | External |
+| **No Instagram OAuth flow** | Beyond App Review, there is no consent flow in this codebase: `META_APP_ID` and `META_APP_SECRET` alone connect nothing. Engineering work that follows a credential. Export-first is unaffected. | Code, blocked on External |
 | **Legal artefacts unapproved** | Privacy notice, cookie notice, lawful basis, retention, DPR process, pilot agreement all need counsel. | External |
 | **No staging environment** | Config and smoke test are ready; no host exists. | External |
 

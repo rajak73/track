@@ -9,7 +9,7 @@ mechanical exercise.
 | Component | Command | Port | Health | Scales |
 |---|---|---|---|---|
 | **web** | `pnpm start:web` (`node apps/web/.next/standalone/apps/web/server.js`) | 3000 | `/api/health/live`, `/api/health/ready` | Horizontally |
-| **worker** | `pnpm start:worker` | — | Process liveness + the `worker_not_processing` alert | 1 to start; concurrency via `WORKER_CONCURRENCY` |
+| **worker** | `pnpm start:worker` | `WORKER_HEALTH_PORT` (3001) | `/health/live`, `/health/ready` | 1 to start; concurrency via `WORKER_CONCURRENCY` |
 | **postgres** | Managed PostgreSQL 16 with `pgvector`, `pgcrypto` | 5432 | Provider | Vertically |
 | **redis** | Managed Redis 7 | 6379 | Provider | Single instance is fine at pilot size |
 | **object storage** | S3 or Cloudflare R2 bucket, **private** | — | `/api/health/ready` storage check | Provider |
@@ -106,11 +106,43 @@ Staging must share nothing with production:
 2. Set the required variables above, with `APP_ENV=staging`.
 3. `pnpm db:deploy` — then `pnpm db:seed` **only** on staging (the seed refuses production).
 4. Deploy web, then worker.
-5. Smoke test: `/api/health/ready` returns ok; log in; open `/admin` and confirm provider
+5. `pnpm check:queue` — proves a job enqueued by web is consumed by the worker, fails visibly and
+   replays idempotently. Inline execution proves none of that.
+6. For every credential set, run `pnpm smoke:provider:<name>`. A provider is not activated because
+   a key exists, only because its smoke run passed.
+7. Smoke test: `/api/health/ready` returns ok; log in; open `/admin` and confirm provider
    health matches the keys you set; create a tracking link and click it; confirm the click was
    recorded.
-6. Run `scripts/backup-restore-check.sh` against the staging database to rehearse recovery on
-   the real provider.
+8. Run `pnpm check:backup` against the staging database to rehearse recovery on the real provider.
+   Note that this rehearses the **database** only — object-storage recovery is a separate
+   procedure and has never been exercised.
+
+## Probes
+
+Point them at the right thing; the difference matters under a partial outage.
+
+| Probe | Endpoint | Fails when |
+|---|---|---|
+| Restart / liveness (web) | `/api/health/live` | never, short of the process being gone. Dependency-free on purpose: a database outage must not make an orchestrator kill and restart healthy web processes |
+| Traffic / readiness (web) | `/api/health/ready` | database, storage, or — when Redis is the driver — the queue is unreachable |
+| Restart / liveness (worker) | `:3001/health/live` | process gone |
+| Traffic / readiness (worker) | `:3001/health/ready` | database or Redis unreachable |
+
+Readiness also returns a `degraded` list of providers that are unconfigured, mocked or blocked
+externally. **It is informational and never fails the probe.** An export-first pilot runs
+perfectly well with Instagram `BLOCKED_EXTERNAL`, and a deployment that reported itself dead over
+that would be stopping traffic that was serving fine, and pointing an operator at something they
+cannot fix.
+
+## Failure behaviour worth knowing before it happens
+
+| Dependency | What happens |
+|---|---|
+| Redis unreachable | Enqueue fails fast (10s ceiling) rather than hanging the request. The Job row survives and records why. The worker re-dispatches stranded jobs every 5 minutes, so a blip self-heals without an operator |
+| Storage unreachable | Renders fail loudly rather than recording an asset that is not there |
+| LLM unreachable | Generation fails, credits are not consumed for work that did not happen, the opportunity stays retryable |
+| Premium video unreachable | The reel is built from the business's own photos, no premium seconds are charged, and the creative says so |
+| Email unreachable | Password reset reports that nothing was sent, never "check your inbox" |
 
 ## Release checklist
 
