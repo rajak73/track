@@ -210,3 +210,62 @@ describe("mode resolution", () => {
     expect(resolveModes({ ...base, ANTHROPIC_API_KEY: "x" }).provider).toBe("MIXED");
   });
 });
+
+/**
+ * §28/§29. The exact environment docs/STAGING_SETUP.md tells an operator to set. If this stops
+ * validating, the document is wrong — and an operator following it would meet a boot refusal
+ * instead of a running deployment.
+ */
+describe("the documented staging environment", () => {
+  const staging = {
+    APP_ENV: "staging",
+    APP_URL: "https://staging.growthos.in",
+    DATABASE_URL: "postgresql://u:p@staging-db.internal:5432/growthos_staging",
+    AUTH_SECRET: "s".repeat(40),
+    TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 3).toString("base64"),
+    DEMO_MODE: "false",
+    JOB_DRIVER: "bullmq",
+    REDIS_URL: "redis://staging-redis.internal:6379",
+    STORAGE_DRIVER: "s3",
+    S3_BUCKET: "growthos-staging",
+    S3_ACCESS_KEY_ID: "x",
+    S3_SECRET_ACCESS_KEY: "x",
+    S3_ENDPOINT: "https://account.r2.cloudflarestorage.com",
+    WEBHOOK_SHARED_SECRET: "a-real-staging-webhook-secret",
+    ALLOW_MOCK_PROVIDERS: "true",
+  } as NodeJS.ProcessEnv;
+
+  it("boots, export-first, with mocked providers explicitly acknowledged", () => {
+    const r = validateConfig(staging);
+    expect(r.ok, r.blockers.join("; ")).toBe(true);
+    expect(r.modes.storage).toBe("s3");
+    expect(r.modes.jobs).toBe("bullmq");
+    expect(r.modes.publishing).toBe("EXPORT_FIRST");
+    expect(r.modes.demo).toBe(false);
+    // Acknowledged, not hidden: the operator is still told every run.
+    expect(r.warnings.join(" ")).toMatch(/mocked AI providers/);
+  });
+
+  it("refuses each way an operator could get staging wrong", () => {
+    const cases: [string, NodeJS.ProcessEnv, RegExp][] = [
+      [
+        "mocks not acknowledged",
+        { ...staging, ALLOW_MOCK_PROVIDERS: "" },
+        /AI providers are mocked/,
+      ],
+      [
+        "storage half configured",
+        { ...staging, S3_ACCESS_KEY_ID: "", S3_SECRET_ACCESS_KEY: "" },
+        /falls back to local disk/,
+      ],
+      ["jobs inline", { ...staging, JOB_DRIVER: "inline" }, /inline in the web process/],
+      ["demo mode left on", { ...staging, DEMO_MODE: "true" }, /DEMO_MODE is on/],
+      ["http instead of https", { ...staging, APP_URL: "http://staging.growthos.in" }, /https/],
+    ];
+    for (const [label, env, expected] of cases) {
+      const r = validateConfig(env);
+      expect(r.ok, label).toBe(false);
+      expect(r.blockers.join(" "), label).toMatch(expected);
+    }
+  });
+});
