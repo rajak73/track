@@ -52,7 +52,8 @@
     "smoke:provider:email": "tsx packages/core/src/scripts/provider-smoke.ts email",
     "smoke:provider:youtube": "tsx packages/core/src/scripts/provider-smoke.ts youtube",
     "smoke:provider:razorpay": "tsx packages/core/src/scripts/provider-smoke.ts razorpay",
-    "smoke:provider:sarvam": "tsx packages/core/src/scripts/provider-smoke.ts sarvam"
+    "smoke:provider:sarvam": "tsx packages/core/src/scripts/provider-smoke.ts sarvam",
+    "check:queue": "tsx apps/worker/src/scripts/queue-check.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
