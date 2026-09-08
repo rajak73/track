@@ -420,7 +420,13 @@ export function ContentEditor({
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      {/*
+        `*:min-w-0` is load-bearing. A grid child defaults to min-width:auto, so the tab strip —
+        which sizes to its four triggers — pushed the whole column wider than the phone rather
+        than scrolling inside itself, and TabsList's own max-w-full had nothing to resolve
+        against. Found by sweeping breakpoints, not by reading this line.
+      */}
+      <div className="grid gap-6 *:min-w-0 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           <Tabs defaultValue="edit">
             <TabsList>

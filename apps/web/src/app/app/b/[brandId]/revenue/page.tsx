@@ -89,7 +89,7 @@ export default async function RevenuePage({ params }: { params: Promise<{ brandI
               <CardDescription>Last-touch attribution</CardDescription>
             </CardHeader>
             <CardContent>
-              <Table>
+              <Table layout="cards">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Content</TableHead>
@@ -111,12 +111,20 @@ export default async function RevenuePage({ params }: { params: Promise<{ brandI
                         </Link>
                         <div className="text-muted-foreground text-xs">{labelize(c.language)}</div>
                       </TableCell>
-                      <TableCell>{labelize(c.format)}</TableCell>
-                      <TableCell className="text-right">{c.events}</TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums">
+                      <TableCell data-label="Format">{labelize(c.format)}</TableCell>
+                      <TableCell data-label="Events" className="text-right">
+                        {c.events}
+                      </TableCell>
+                      <TableCell
+                        data-label="Revenue"
+                        className="text-right font-semibold tabular-nums"
+                      >
                         {formatInr(c.revenue)}
                       </TableCell>
-                      <TableCell className="text-right text-xs tabular-nums">
+                      <TableCell
+                        data-label="1st / last touch"
+                        className="text-right text-xs tabular-nums"
+                      >
                         {rev.models.firstTouch.find((f) => f.contentItemId === c.id)?.conversions ??
                           0}{" "}
                         /{" "}
@@ -134,7 +142,7 @@ export default async function RevenuePage({ params }: { params: Promise<{ brandI
               <CardTitle>Recent revenue events</CardTitle>
             </CardHeader>
             <CardContent>
-              <Table>
+              <Table layout="cards">
                 <TableHeader>
                   <TableRow>
                     <TableHead>When</TableHead>

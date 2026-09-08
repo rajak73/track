@@ -116,3 +116,55 @@
   touch-action: pan-y;
   user-select: none;
 }
+
+/*
+ * Responsive data lists (see components/ui/table.tsx).
+ *
+ * Below md, a table marked data-layout="cards" becomes stacked cards without changing its markup.
+ * Doing it in CSS rather than by branching in every page is what keeps one strategy honest: the
+ * DOM stays a real table, so headers, row semantics and keyboard behaviour survive the breakpoint.
+ */
+@media (max-width: 767px) {
+  table[data-layout="cards"],
+  table[data-layout="cards"] tbody,
+  table[data-layout="cards"] tr,
+  table[data-layout="cards"] td {
+    display: block;
+    width: 100%;
+  }
+  table[data-layout="cards"] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  table[data-layout="cards"] tr {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.25rem 0;
+    margin-bottom: 0.625rem;
+  }
+  table[data-layout="cards"] td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.4rem 0.75rem;
+    text-align: right;
+  }
+  /* A cell with no label is the row's headline — give it the full width and left alignment. */
+  table[data-layout="cards"] td:not([data-label]) {
+    justify-content: flex-start;
+    text-align: left;
+    font-weight: 500;
+  }
+  table[data-layout="cards"] td::before {
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+}
