@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { api, waitForJob } from "@/lib/fetcher";
 import { formatDateTime } from "@/lib/format";
+import { SimulatedDataNotice } from "@/components/app/provenance-badge";
 
 function ListField({
   label,
@@ -21,16 +22,24 @@ function ListField({
   onChange,
   placeholder,
   hint,
+  field,
+  suggested,
 }: {
   label: string;
   value: string[];
   onChange: (v: string[]) => void;
   placeholder?: string;
   hint?: string;
+  /** Brand Brain key, so the field can say whether a model guessed it (§22). */
+  field?: keyof BrandBrainInput;
+  suggested?: Set<string>;
 }) {
   return (
     <div className="space-y-1.5">
-      <Label>{label}</Label>
+      <Label className="flex items-center gap-1.5">
+        {label}
+        {field && suggested?.has(field) ? <SuggestedChip /> : null}
+      </Label>
       <Textarea
         value={value.join("\n")}
         onChange={(e) =>
@@ -49,11 +58,46 @@ function ListField({
   );
 }
 
+/**
+ * §22. Extraction only ever fills a field the owner left blank, and every screen then showed the
+ * result as though she had typed it — captions are written from these values, so an invented USP
+ * became a claim made to her customers in her name. This chip is the difference.
+ */
+/** Readable names for the Brand Brain keys, so the banner is not a list of variable names. */
+const FIELD_LABELS: Record<string, string> = {
+  brandDescription: "Description",
+  subIndustry: "Sub-industry",
+  products: "Products & services",
+  targetAudiences: "Target audiences",
+  personas: "Personas",
+  usps: "USPs",
+  painPoints: "Pain points",
+  brandVoice: "Brand voice",
+  brandTone: "Tone words",
+  vocabulary: "Vocabulary",
+  ctas: "CTAs",
+  priceRange: "Price range",
+  visualStyle: "Visual style",
+  contentObjectives: "Content objectives",
+  competitors: "Competitors",
+  brandSafetyRules: "Brand safety rules",
+  whatsappLink: "WhatsApp link",
+};
+
+function SuggestedChip() {
+  return (
+    <Badge variant="warning" className="text-[10px]" data-testid="ai-suggested">
+      AI guess
+    </Badge>
+  );
+}
+
 export function BrainEditor({
   brandId,
   initial,
   completeness,
   sources,
+  aiSuggestedFields,
   canEdit,
   aiDisclosureEnabled,
 }: {
@@ -61,6 +105,8 @@ export function BrainEditor({
   initial: BrandBrainInput;
   completeness: number;
   sources: { type: string; ref: string; extractedAt: string; provider?: string }[];
+  /** Brand Brain keys a model filled in that the owner has not confirmed (§22). */
+  aiSuggestedFields: string[];
   canEdit: boolean;
   aiDisclosureEnabled: boolean;
 }) {
@@ -69,16 +115,24 @@ export function BrainEditor({
   const [saving, setSaving] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [disclosure, setDisclosure] = useState(aiDisclosureEnabled);
-  const set = <K extends keyof BrandBrainInput>(k: K, v: BrandBrainInput[K]) =>
+  const [suggested, setSuggested] = useState<Set<string>>(new Set(aiSuggestedFields));
+  // Editing a field is confirming it. Pressing Save is not: the editor posts the whole record,
+  // so "it was in the payload" would silently confirm a dozen guesses she never read.
+  const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
+  const set = <K extends keyof BrandBrainInput>(k: K, v: BrandBrainInput[K]) => {
+    setConfirmed((prev) => new Set(prev).add(k as string));
     setB((prev) => ({ ...prev, [k]: v }));
+  };
 
   async function save() {
     setSaving(true);
     try {
-      await api(`/api/brands/${brandId}/brain`, {
+      const res = await api<{ aiSuggestedFields: string[] }>(`/api/brands/${brandId}/brain`, {
         method: "PATCH",
-        json: { ...b, aiDisclosureEnabled: disclosure },
+        json: { ...b, aiDisclosureEnabled: disclosure, confirmFields: [...confirmed] },
       });
+      setSuggested(new Set(res.aiSuggestedFields));
+      setConfirmed(new Set());
       toast.success("Brand Brain saved");
       router.refresh();
     } catch (e) {
@@ -111,9 +165,61 @@ export function BrainEditor({
     }
   }
 
+  const unconfirmed = [...suggested];
+
+  async function confirmAll() {
+    setSaving(true);
+    try {
+      const res = await api<{ aiSuggestedFields: string[] }>(`/api/brands/${brandId}/brain`, {
+        method: "PATCH",
+        json: { ...b, aiDisclosureEnabled: disclosure, confirmFields: unconfirmed },
+      });
+      setSuggested(new Set(res.aiSuggestedFields));
+      setConfirmed(new Set());
+      toast.success("Thanks — we will treat these as your own words");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
       <div className="space-y-6">
+        {unconfirmed.length > 0 ? (
+          <SimulatedDataNotice data-testid="brain-unconfirmed">
+            <div className="space-y-2">
+              <p>
+                <strong>
+                  {unconfirmed.length} {unconfirmed.length === 1 ? "answer" : "answers"} below were
+                  guessed from your website, not told to us by you.
+                </strong>{" "}
+                Your captions are written from this page, so anything wrong here becomes something
+                your content says about your business. Correct what is wrong, then confirm.
+              </p>
+              <p className="flex flex-wrap gap-1.5">
+                {unconfirmed.map((f) => (
+                  <Badge key={f} variant="outline" className="text-[10px]">
+                    {FIELD_LABELS[f] ?? f}
+                  </Badge>
+                ))}
+              </p>
+              {canEdit ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={saving}
+                  onClick={confirmAll}
+                  data-testid="confirm-all-suggested"
+                >
+                  <ShieldCheck /> These are all correct
+                </Button>
+              ) : null}
+            </div>
+          </SimulatedDataNotice>
+        ) : null}
         <Card>
           <CardHeader>
             <CardTitle>Identity</CardTitle>
@@ -229,17 +335,29 @@ export function BrainEditor({
               label="Target audiences"
               value={b.targetAudiences}
               onChange={(v) => set("targetAudiences", v)}
+              field="targetAudiences"
+              suggested={suggested}
             />
             <ListField
               label="Pain points"
               value={b.painPoints}
               onChange={(v) => set("painPoints", v)}
+              field="painPoints"
+              suggested={suggested}
             />
-            <ListField label="USPs" value={b.usps} onChange={(v) => set("usps", v)} />
+            <ListField
+              label="USPs"
+              value={b.usps}
+              onChange={(v) => set("usps", v)}
+              field="usps"
+              suggested={suggested}
+            />
             <ListField
               label="Service regions"
               value={b.serviceRegions}
               onChange={(v) => set("serviceRegions", v)}
+              field="serviceRegions"
+              suggested={suggested}
             />
             <div className="space-y-1.5 sm:col-span-2">
               <Label>Personas (name: description)</Label>
@@ -280,18 +398,30 @@ export function BrainEditor({
               label="Tone words"
               value={b.brandTone}
               onChange={(v) => set("brandTone", v)}
+              field="brandTone"
+              suggested={suggested}
             />
             <ListField
               label="Vocabulary"
               value={b.vocabulary}
               onChange={(v) => set("vocabulary", v)}
+              field="vocabulary"
+              suggested={suggested}
             />
             <ListField
               label="Banned words"
               value={b.bannedWords}
               onChange={(v) => set("bannedWords", v)}
+              field="bannedWords"
+              suggested={suggested}
             />
-            <ListField label="CTAs" value={b.ctas} onChange={(v) => set("ctas", v)} />
+            <ListField
+              label="CTAs"
+              value={b.ctas}
+              onChange={(v) => set("ctas", v)}
+              field="ctas"
+              suggested={suggested}
+            />
             <div className="space-y-1.5 sm:col-span-2">
               <Label>Languages</Label>
               <div className="flex flex-wrap gap-2">
@@ -361,6 +491,8 @@ export function BrainEditor({
               label="Conversion objectives"
               value={b.conversionObjectives}
               onChange={(v) => set("conversionObjectives", v)}
+              field="conversionObjectives"
+              suggested={suggested}
               placeholder="WhatsApp bookings, website orders"
             />
             <div className="space-y-1.5 sm:col-span-2">
@@ -371,18 +503,30 @@ export function BrainEditor({
               label="Brand colours (hex)"
               value={b.colors}
               onChange={(v) => set("colors", v)}
+              field="colors"
+              suggested={suggested}
               placeholder="#be185d"
             />
-            <ListField label="Fonts" value={b.fonts} onChange={(v) => set("fonts", v)} />
+            <ListField
+              label="Fonts"
+              value={b.fonts}
+              onChange={(v) => set("fonts", v)}
+              field="fonts"
+              suggested={suggested}
+            />
             <ListField
               label="Competitors"
               value={b.competitors}
               onChange={(v) => set("competitors", v)}
+              field="competitors"
+              suggested={suggested}
             />
             <ListField
               label="Brand safety rules"
               value={b.brandSafetyRules}
               onChange={(v) => set("brandSafetyRules", v)}
+              field="brandSafetyRules"
+              suggested={suggested}
             />
             <div className="flex items-center justify-between rounded-lg border p-3 sm:col-span-2">
               <div>
