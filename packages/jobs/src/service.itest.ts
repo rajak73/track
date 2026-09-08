@@ -67,3 +67,52 @@ describe("job service (inline driver)", () => {
     await expect(runJobAttempt(tick.id, 2)).resolves.toBeTruthy(); // completed jobs are no-ops
   }, 180000);
 });
+
+/**
+ * §52. A Redis blip during enqueue used to leave a Job row that nothing would ever run: the owner
+ * saw an error, her credits may already have been reserved, and when Redis came back the work was
+ * still sitting there. The row is the record of what she asked for, so it must be recoverable.
+ */
+describe("a job stranded by an unreachable queue", () => {
+  const withBullmq = async <T>(redisUrl: string, fn: () => Promise<T>): Promise<T> => {
+    const priorDriver = process.env.JOB_DRIVER;
+    const priorRedis = process.env.REDIS_URL;
+    process.env.JOB_DRIVER = "bullmq";
+    process.env.REDIS_URL = redisUrl;
+    try {
+      return await fn();
+    } finally {
+      process.env.JOB_DRIVER = priorDriver;
+      process.env.REDIS_URL = priorRedis;
+    }
+  };
+
+  it("fails fast rather than hanging the request that asked for the work", async () => {
+    // A port nothing is listening on: the same shape as Redis being down. The point of the
+    // timing assertion is that this used to retry for ever — enqueue did not fail, it hung, and
+    // so did the HTTP request behind it.
+    const started = Date.now();
+    await withBullmq("redis://127.0.0.1:6399", async () => {
+      expect(jobDriver()).toBe("bullmq");
+      await expect(
+        enqueueJob("TREND_SCORING", { brandId: f.brandId }, { brandId: f.brandId }),
+      ).rejects.toThrow();
+    });
+    expect(Date.now() - started, "enqueue must give up quickly").toBeLessThan(20_000);
+
+    // The work she asked for is still on record, and the row explains itself.
+    const stranded = await prisma.job.findFirst({
+      where: { brandId: f.brandId, type: "TREND_SCORING", status: "QUEUED" },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(stranded, "the job row must survive a queue outage").toBeTruthy();
+    expect(stranded!.error).toMatch(/could not reach the job queue/i);
+    expect(stranded!.queueJobId).toBeNull();
+  });
+
+  it("does nothing under the inline driver, where there is no queue to strand it", async () => {
+    // Guard against a sweep that "fixes" jobs in an environment that never queues anything.
+    const { sweepStrandedJobs } = await import("./service");
+    expect(await sweepStrandedJobs(0)).toBe(0);
+  });
+});
