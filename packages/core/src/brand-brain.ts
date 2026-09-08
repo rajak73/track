@@ -155,14 +155,34 @@ export function completenessOf(brain: Partial<BrandBrainInput>): number {
   return Math.round((filled / COMPLETENESS_FIELDS.length) * 100);
 }
 
+/** Empty is not a suggestion: a model that returned "" has told the owner nothing. */
+function isEmptyValue(v: unknown): boolean {
+  if (Array.isArray(v)) return v.length === 0;
+  if (typeof v === "string") return v.trim().length === 0;
+  return v === null || v === undefined;
+}
+
 export async function updateBrandBrain(
   userId: string,
   brandId: string,
   patch: Partial<BrandBrainInput>,
+  opts: {
+    /**
+     * Fields the owner actually looked at and stands behind. The editor sends the whole record on
+     * every save, so "it was in the payload" is not consent — pressing Save must not silently
+     * confirm a dozen values she never read (§22).
+     */
+    confirmFields?: string[];
+  } = {},
 ) {
   await authorizeBrand(userId, brandId, "brand:update");
   const current = await prisma.brandBrain.findUniqueOrThrow({ where: { brandId } });
   const merged = brandBrainSchema.parse({ ...toInput(current), ...patch });
+  // Saving a field is confirming it (§22): whatever she has now looked at and sent back is hers,
+  // whether she changed the model's guess or decided it was right. Fields she did not touch stay
+  // marked, so the screen keeps asking rather than quietly accepting an invention.
+  const confirmed = new Set(opts.confirmFields ?? Object.keys(patch));
+  const stillSuggested = current.aiSuggestedFields.filter((f) => !confirmed.has(f));
   const updated = await prisma.brandBrain.update({
     where: { brandId },
     data: {
@@ -171,6 +191,7 @@ export async function updateBrandBrain(
       personas: merged.personas as Prisma.InputJsonValue,
       socialLinks: merged.socialLinks as Prisma.InputJsonValue,
       completeness: completenessOf(merged),
+      aiSuggestedFields: stillSuggested,
     },
   });
   await prisma.brand.update({
@@ -277,8 +298,13 @@ export async function runBrandExtraction(brandId: string, sources: ExtractionSou
     ctx: { organizationId: brand.organizationId, brandId },
   });
   const current = brand.brain ? toInput(brand.brain) : ({} as Partial<BrandBrainInput>);
-  const keep = <T>(existing: T | undefined, incoming: T): T =>
-    Array.isArray(existing)
+  /**
+   * Every field the model filled in, by name (§22). `keep()` only ever writes into a field the
+   * owner left empty, so this list is exactly "what a model guessed and she has not seen".
+   */
+  const suggested = new Set<string>(brand.brain?.aiSuggestedFields ?? []);
+  const keep = <T>(field: string, existing: T | undefined, incoming: T): T => {
+    const kept = Array.isArray(existing)
       ? existing.length
         ? existing
         : incoming
@@ -287,6 +313,9 @@ export async function runBrandExtraction(brandId: string, sources: ExtractionSou
           ? existing
           : incoming
         : (existing ?? incoming);
+    if (kept === incoming && !isEmptyValue(incoming)) suggested.add(field);
+    return kept as T;
+  };
   const links = Object.assign({}, ...gathered.map((g) => g.links), current.socialLinks ?? {});
   const colors = current.colors?.length
     ? current.colors
@@ -294,28 +323,33 @@ export async function runBrandExtraction(brandId: string, sources: ExtractionSou
   const merged = brandBrainSchema.parse({
     ...current,
     brandName: brand.name,
-    brandDescription: keep(current.brandDescription, res.data.brandDescription),
+    brandDescription: keep("brandDescription", current.brandDescription, res.data.brandDescription),
     industry: brand.industry,
-    subIndustry: keep(current.subIndustry, res.data.subIndustry),
+    subIndustry: keep("subIndustry", current.subIndustry, res.data.subIndustry),
     products: keep(
+      "products",
       current.products,
       [...gathered.flatMap((g) => g.products), ...res.data.products].slice(0, 12),
     ),
-    targetAudiences: keep(current.targetAudiences, res.data.targetAudiences),
-    personas: keep(current.personas, res.data.personas),
-    usps: keep(current.usps, res.data.usps),
-    painPoints: keep(current.painPoints, res.data.painPoints),
-    brandVoice: keep(current.brandVoice, res.data.brandVoice),
-    brandTone: keep(current.brandTone, res.data.brandTone),
-    vocabulary: keep(current.vocabulary, res.data.vocabulary),
-    ctas: keep(current.ctas, res.data.ctas),
-    priceRange: keep(current.priceRange, res.data.priceRange),
-    visualStyle: keep(current.visualStyle, res.data.visualStyle),
-    contentObjectives: keep(current.contentObjectives, res.data.contentObjectives),
-    competitors: keep(current.competitors, res.data.competitors),
-    brandSafetyRules: keep(current.brandSafetyRules, res.data.brandSafetyRules),
+    targetAudiences: keep("targetAudiences", current.targetAudiences, res.data.targetAudiences),
+    personas: keep("personas", current.personas, res.data.personas),
+    usps: keep("usps", current.usps, res.data.usps),
+    painPoints: keep("painPoints", current.painPoints, res.data.painPoints),
+    brandVoice: keep("brandVoice", current.brandVoice, res.data.brandVoice),
+    brandTone: keep("brandTone", current.brandTone, res.data.brandTone),
+    vocabulary: keep("vocabulary", current.vocabulary, res.data.vocabulary),
+    ctas: keep("ctas", current.ctas, res.data.ctas),
+    priceRange: keep("priceRange", current.priceRange, res.data.priceRange),
+    visualStyle: keep("visualStyle", current.visualStyle, res.data.visualStyle),
+    contentObjectives: keep(
+      "contentObjectives",
+      current.contentObjectives,
+      res.data.contentObjectives,
+    ),
+    competitors: keep("competitors", current.competitors, res.data.competitors),
+    brandSafetyRules: keep("brandSafetyRules", current.brandSafetyRules, res.data.brandSafetyRules),
     socialLinks: links,
-    whatsappLink: keep(current.whatsappLink, links.whatsapp ?? ""),
+    whatsappLink: keep("whatsappLink", current.whatsappLink, links.whatsapp ?? ""),
     website: current.website || sources.find((s) => s.type === "WEBSITE")?.ref || "",
     colors,
   });
@@ -328,6 +362,7 @@ export async function runBrandExtraction(brandId: string, sources: ExtractionSou
       personas: merged.personas as Prisma.InputJsonValue,
       socialLinks: merged.socialLinks as Prisma.InputJsonValue,
       completeness: completenessOf(merged),
+      aiSuggestedFields: [...suggested],
       sources: [
         ...prevSources,
         ...sources.map((s) => ({

@@ -2,6 +2,7 @@ import { authorizeBrand, toInput } from "@growthos/core";
 import { requireBrand, requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/app/page-header";
 import { BrainEditor } from "./editor";
+import { can } from "@growthos/shared";
 
 export const metadata = { title: "Brand Brain" };
 
@@ -26,7 +27,8 @@ export default async function BrainPage({ params }: { params: Promise<{ brandId:
           initial={brain}
           completeness={ctx.brand.brain?.completeness ?? 0}
           sources={sources}
-          canEdit={["OWNER", "ADMIN"].includes(ctx.role)}
+          aiSuggestedFields={ctx.brand.brain?.aiSuggestedFields ?? []}
+          canEdit={can(ctx.role, "brand:update")}
           aiDisclosureEnabled={ctx.brand.brain?.aiDisclosureEnabled ?? true}
         />
       ) : (

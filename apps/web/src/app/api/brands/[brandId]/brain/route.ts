@@ -8,21 +8,29 @@ export const GET = withAuth<{ brandId: string }>(async ({ user, params }) => {
   const ctx = await authorizeBrand(user.id, params.brandId, "brand:read");
   return ok(
     ctx.brand.brain
-      ? { ...toInput(ctx.brand.brain), completeness: ctx.brand.brain.completeness }
+      ? {
+          ...toInput(ctx.brand.brain),
+          completeness: ctx.brand.brain.completeness,
+          aiSuggestedFields: ctx.brand.brain.aiSuggestedFields,
+        }
       : null,
   );
 });
 
 export const PATCH = withAuth<{ brandId: string }>(async ({ req, user, params }) => {
-  const { aiDisclosureEnabled, ...patch } = await parseBody(
+  const { aiDisclosureEnabled, confirmFields, ...patch } = await parseBody(
     req,
-    brandBrainSchema.partial().extend({ aiDisclosureEnabled: z.boolean().optional() }),
+    brandBrainSchema.partial().extend({
+      aiDisclosureEnabled: z.boolean().optional(),
+      // Which AI-suggested answers she actually stands behind (§22).
+      confirmFields: z.array(z.string()).optional(),
+    }),
   );
-  const brain = await updateBrandBrain(user.id, params.brandId, patch);
+  const brain = await updateBrandBrain(user.id, params.brandId, patch, { confirmFields });
   if (typeof aiDisclosureEnabled === "boolean")
     await prisma.brandBrain.update({
       where: { brandId: params.brandId },
       data: { aiDisclosureEnabled },
     });
-  return ok({ completeness: brain.completeness });
+  return ok({ completeness: brain.completeness, aiSuggestedFields: brain.aiSuggestedFields });
 });
