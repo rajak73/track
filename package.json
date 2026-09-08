@@ -44,7 +44,15 @@
     "doctor": "tsx packages/core/src/scripts/doctor.ts",
     "clean:temp": "tsx packages/core/src/scripts/doctor.ts --clean-temp",
     "clean:cache": "rm -rf apps/web/.next/cache",
-    "smoke:staging": "tsx packages/core/src/scripts/smoke.ts"
+    "smoke:staging": "tsx packages/core/src/scripts/smoke.ts",
+    "smoke:providers": "tsx packages/core/src/scripts/provider-smoke.ts",
+    "smoke:provider:storage": "tsx packages/core/src/scripts/provider-smoke.ts storage",
+    "smoke:provider:llm": "tsx packages/core/src/scripts/provider-smoke.ts llm",
+    "smoke:provider:fal": "tsx packages/core/src/scripts/provider-smoke.ts fal",
+    "smoke:provider:email": "tsx packages/core/src/scripts/provider-smoke.ts email",
+    "smoke:provider:youtube": "tsx packages/core/src/scripts/provider-smoke.ts youtube",
+    "smoke:provider:razorpay": "tsx packages/core/src/scripts/provider-smoke.ts razorpay",
+    "smoke:provider:sarvam": "tsx packages/core/src/scripts/provider-smoke.ts sarvam"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

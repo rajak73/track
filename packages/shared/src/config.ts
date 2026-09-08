@@ -206,6 +206,50 @@ export const CONFIG_SPEC: ConfigEntry[] = [
   { key: "ANTHROPIC_API_KEY", tier: "OPTIONAL_PROVIDER", what: "Anthropic LLM (preferred)" },
   { key: "OPENAI_API_KEY", tier: "OPTIONAL_PROVIDER", what: "OpenAI LLM (fallback)" },
   { key: "FAL_KEY", tier: "OPTIONAL_PROVIDER", what: "fal.ai image and premium video" },
+  {
+    key: "VIDEO_MODEL",
+    tier: "OPTIONAL_PROVIDER",
+    what: "Premium video model id. Model choice is configuration, never a literal in business logic",
+  },
+  {
+    key: "VIDEO_COST_PER_SECOND_USD",
+    tier: "OPTIONAL_PROVIDER",
+    what: "Overrides the known per-second price for the chosen model",
+    validate: (v) => (Number(v) > 0 ? null : "must be a positive number"),
+  },
+  {
+    key: "MAX_PREMIUM_SECONDS_PER_RENDER",
+    tier: "OPTIONAL_PROVIDER",
+    what: "Hard ceiling on premium seconds in one render (default 10)",
+    // A 30s fully generative reel is not the product's strategy and must not be reachable by
+    // accident from an ordinary request — that is roughly 6x the intended cost per reel.
+    validate: (v) =>
+      Number(v) > 0 && Number(v) <= 15
+        ? null
+        : "must be between 1 and 15 — a reel is a few premium seconds over the business's own footage, not thirty",
+  },
+  {
+    key: "MAX_PREMIUM_COST_PER_RENDER",
+    tier: "OPTIONAL_PROVIDER",
+    what: "Hard ceiling in USD on one render's premium spend (default 1.5)",
+    validate: (v) => (Number(v) > 0 && Number(v) <= 10 ? null : "must be between 0 and 10"),
+  },
+  {
+    key: "VIDEO_PROVIDER",
+    tier: "OPTIONAL_PROVIDER",
+    what: 'Video provider selector — "auto" or "mock"',
+    validate: (v) =>
+      ["auto", "mock"].includes(v.toLowerCase()) ? null : 'must be "auto" or "mock"',
+  },
+  {
+    key: "AI_PROVIDER",
+    tier: "OPTIONAL_PROVIDER",
+    what: 'Language model selector — "auto", "anthropic", "openai" or "mock"',
+    validate: (v) =>
+      ["auto", "anthropic", "openai", "mock"].includes(v.toLowerCase())
+        ? null
+        : 'must be "auto", "anthropic", "openai" or "mock"',
+  },
   { key: "SARVAM_API_KEY", tier: "OPTIONAL_PROVIDER", what: "Sarvam Indic speech and translation" },
   { key: "YOUTUBE_API_KEY", tier: "OPTIONAL_PROVIDER", what: "YouTube trend ingestion" },
   { key: "RAZORPAY_KEY_ID", tier: "OPTIONAL_PROVIDER", what: "Razorpay key id" },
