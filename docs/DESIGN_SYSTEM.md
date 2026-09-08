@@ -196,6 +196,38 @@ glitch.
 - **Cap a number before it becomes unbelievable.** "17190%" was arithmetically true and read as a
   bug; "100×+" is the same fact in a form someone can hold.
 
+## Responsive data lists
+
+**One strategy, in the primitive.** `<Table layout="cards">` is a real `<table>` above `md`, where
+density helps, and below `md` the same elements restyle into stacked cards — header row hidden,
+each row a card, each cell showing its `data-label` beside its value.
+
+The conversion is CSS in `globals.css`, not a branch in each page, and the markup does not change.
+That is the point: semantics, screen-reader behaviour and row-based selectors all survive the
+breakpoint. A page that hand-rolls its own mobile list will drift from this one and be the version
+nobody tests.
+
+Give every cell a `data-label` except the row's headline, which stays full-width and left-aligned.
+Desktop-only width clamps need an `md:` prefix or they clip mid-word inside a card.
+
+`layout="scroll"` remains for the rare grid whose columns only mean something read against each
+other. The scroll wrapper is present in both modes — a dense table still needs somewhere to go on a
+narrow laptop, which is a defect this rule introduced once already.
+
+## Content-creation components
+
+Three components own the states the generation pipeline can be in. Do not build a second visual
+language for any of them — see [CONTENT_CREATION_UX.md](CONTENT_CREATION_UX.md).
+
+| Component | Owns |
+|---|---|
+| `Storyboard` | The planned reel: segments, sources, premium seconds, on-screen text |
+| `ReelPlayer` | The 9:16 frame and all six media states, including "unavailable" |
+| `GenerationProgress` | Step-based progress, STILL_RUNNING, failure, completion |
+
+**Never a percentage the backend cannot measure.** A stepper is honest; "73%" from a four-state job
+machine is not.
+
 ## Overlays
 
 `useFocusTrap` (`lib/use-focus-trap.ts`) is the single implementation — Escape closes, Tab wraps at

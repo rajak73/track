@@ -106,7 +106,8 @@ test.describe.serial("critical path", () => {
     await expect(page.getByTestId("render-estimate")).toBeVisible({ timeout: 60_000 });
     await page.getByTestId("confirm-render").click();
     await expect(page.getByText("Final creative rendered")).toBeVisible({ timeout: 170_000 });
-    await expect(page.getByText(/Final render ready/)).toBeVisible();
+    // The finished state is now stated in her words: "Ready to post", beside the 9:16 player.
+    await expect(page.getByText(/Ready to post/)).toBeVisible();
     // tracking link for attribution
     await page.getByRole("tab", { name: "Publishing" }).click();
     await page.getByRole("button", { name: "Add tracking link" }).click();
