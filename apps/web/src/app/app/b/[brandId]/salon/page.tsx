@@ -3,6 +3,7 @@ import { getSalonProfile, getSalonReadiness } from "@growthos/core";
 import { requireBrand, requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/app/page-header";
 import { SalonSetup } from "./setup";
+import { can } from "@growthos/shared";
 
 export const metadata = { title: "Salon setup" };
 
@@ -30,7 +31,7 @@ export default async function SalonPage({ params }: { params: Promise<{ brandId:
         brandId={brandId}
         initial={profile}
         readiness={readiness}
-        canEdit={["OWNER", "ADMIN", "EDITOR"].includes(ctx.role)}
+        canEdit={can(ctx.role, "brand:update")}
       />
     </div>
   );

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { SettingsForm } from "./form";
 import { Badge } from "@/components/ui/badge";
 import { Download } from "lucide-react";
+import { can } from "@growthos/shared";
 
 export const metadata = { title: "Settings" };
 
@@ -28,9 +29,9 @@ export default async function SettingsPage() {
         <SettingsForm
           org={{ id: org.id, name: org.name, timezone: org.timezone, type: org.type }}
           user={{ name: user.name ?? "", email: user.email }}
-          canEdit={["OWNER", "ADMIN"].includes(org.role)}
+          canEdit={can(org.role, "org:update")}
         />
-        {["OWNER", "ADMIN"].includes(org.role) ? (
+        {can(org.role, "org:update") ? (
           <Card>
             <CardHeader>
               <CardTitle>Your data</CardTitle>

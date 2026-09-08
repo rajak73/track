@@ -2,6 +2,7 @@ import { listOpportunities, authorizeBrand } from "@growthos/core";
 import { requireBrand, requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/app/page-header";
 import { Blitz } from "./blitz";
+import { can } from "@growthos/shared";
 
 export const metadata = { title: "Blitz" };
 
@@ -28,11 +29,7 @@ export default async function OpportunitiesPage({
         title="Blitz mode"
         description="Swipe through today's content opportunities. Approve to generate a cheap preview; reject with a reason so the recommender learns."
       />
-      <Blitz
-        brandId={brandId}
-        initial={serial}
-        canDecide={["OWNER", "ADMIN", "EDITOR", "REVIEWER"].includes(ctx.role)}
-      />
+      <Blitz brandId={brandId} initial={serial} canDecide={can(ctx.role, "opportunity:decide")} />
     </div>
   );
 }
