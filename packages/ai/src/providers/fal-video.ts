@@ -88,15 +88,25 @@ export class FalVideoProvider implements VideoProvider {
         withinLimits: false,
         reason: "FAL_KEY is not configured",
       };
-    const seconds = Math.min(durationSec, c.maxSecondsPerRender);
-    const costUsd = Number((seconds * c.costPerSecondUsd).toFixed(4));
-    if (costUsd > c.maxCostUsdPerRender) {
+    // Coerce before clamping. Math.min(NaN, cap) is NaN, NaN > maxCost is false, and the whole
+    // guard would then wave the request through with a NaN duration — a malformed reelPlan or a
+    // mistyped VIDEO_COST_PER_SECOND_USD was enough to defeat the cost ceiling entirely.
+    const requested = Number(durationSec);
+    const seconds = Number.isFinite(requested)
+      ? Math.min(Math.max(requested, 0), c.maxSecondsPerRender)
+      : 0;
+    const perSecond = Number.isFinite(c.costPerSecondUsd) ? c.costPerSecondUsd : Number.NaN;
+    const costUsd = Number((seconds * perSecond).toFixed(4));
+    // `!(cost <= cap)` rather than `cost > cap`, so a NaN cost fails closed instead of passing.
+    if (!(costUsd <= c.maxCostUsdPerRender)) {
       return {
         seconds,
         costUsd,
         model: c.model,
         withinLimits: false,
-        reason: `Estimated $${costUsd} exceeds the per-render cap of $${c.maxCostUsdPerRender}`,
+        reason: Number.isFinite(costUsd)
+          ? `Estimated $${costUsd} exceeds the per-render cap of $${c.maxCostUsdPerRender}`
+          : "Premium cost could not be determined, so the render was refused",
       };
     }
     return { seconds, costUsd, model: c.model, withinLimits: true };
