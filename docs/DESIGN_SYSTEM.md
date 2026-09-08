@@ -107,6 +107,34 @@ onto an input.
 **Button groups are radiogroups.** A group of buttons conveying a choice needs
 `role="radiogroup"` + `role="radio"` + `aria-checked`, not colour alone.
 
+## Patterns added in the pilot UX closure phase
+
+**Fields rendered from data, never from a screen.** `VerticalFieldInput` is the only component that
+renders a vertical's question. Its `type` decides keyboard, autocomplete, validation and hint, so a
+new kind of question is a switch arm, not a new screen. No component in `apps/web` branches on a
+vertical name.
+
+**A step boundary is a save point.** Long flows persist to the server when a step is left, not on
+every keystroke, and show `saving / saved / could not save · retry`. Typing stays in local state on
+a failure, so a retry costs nothing.
+
+**No spinner without an exit.** A load that can fail renders an error card with what happened, a
+reassurance about what was kept, and a retry button. `OnboardingWizard`'s `loadFailed` branch is
+the reference: an endless "Loading your setup…" is a dead end, not a loading state.
+
+**One question, one answer, one component.** A number the product cannot stand behind is not
+printed. `MetricGrid` shows "—" with a `ProvenanceBadge` where reach was never measured, and prints
+the tracked figures beside it under "Counted by GrowthOS". `SimulatedDataNotice` carries the
+sentence explaining which is which.
+
+**Permissions come from `can()`.** No screen writes `["OWNER","ADMIN"].includes(role)`. A unit test
+(`permission-parity.test.ts`) fails the build if one does, because a form that looks editable and
+cannot be saved is worse than no form.
+
+**Provider claims come from the factory.** A status badge asks the thing that does the work
+(`getEmailProvider`, `s3Configured`) rather than re-reading environment variable names. Two
+derivations of the same truth is one derivation that will eventually lie.
+
 ## Known gaps
 
 Honest list; these are real and unfixed. Full detail in [UX_AUDIT.md](UX_AUDIT.md).

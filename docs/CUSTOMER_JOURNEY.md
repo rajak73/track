@@ -27,11 +27,17 @@ discovered at the worst moment.
 
 `/onboarding` → `/app/b/:id/setup`
 
-**Status: incomplete — the largest remaining gap.** Onboarding is two cards, nothing is persisted
-between them, and the vertical registry's own required fields (booking WhatsApp number, service
-menu, locality — each marked "attribution depends on it") are never rendered by any screen. An
-owner can finish onboarding with no way for a single rupee to be attributed. See
-[UX_AUDIT.md](UX_AUDIT.md) and the FAIL in [UX_ACCEPTANCE.md](UX_ACCEPTANCE.md).
+**Status: complete.** Nine steps, and which ones she sees is decided by the vertical she picked,
+not by a salon script: a salon is asked for its booking WhatsApp number and its locality, a
+restaurant for its cuisine and ordering link and never for a locality. Everything the vertical
+registry marks "attribution depends on it" is asked for and validated, so nobody finishes setup
+with no way for a rupee to be attributed.
+
+Progress is a row on the server, saved at every step boundary, so a closed tab, a logout or a
+return the next day resumes where she stopped — including the list of things she sells. The review
+screen names what is still missing rather than declaring her ready. "Add a business" starts a clean
+setup instead of quietly renaming the first one. See
+[ONBOARDING_ARCHITECTURE.md](ONBOARDING_ARCHITECTURE.md).
 
 ## 3. Open the app and know what to do
 
@@ -86,8 +92,9 @@ Download the reel, copy the caption, copy the tracking link, download the cover,
 This is assisted publishing, and it is the real pilot path: Instagram API publishing is blocked on
 Meta App Review, which Connections states plainly rather than showing a green pill.
 
-**Status: works.** Known gaps: published time is not collected, and the download breaks under S3
-storage.
+**Status: works.** A publication that went out through a demo connection says so on its card,
+offers no "View post" link, and its reach is reported as unmeasured rather than invented. Known
+gap: published time is not collected.
 
 ## 8. A customer arrives
 
@@ -118,16 +125,27 @@ Attributed revenue means revenue actually traced to a piece of content; the whol
 separately as "recorded". Content ROI and revenue-per-reel are computed from the attributed
 figure. Language stays attributive — "traced to content", "under last-touch" — never causal.
 
-**Status: works. Known gap:** no per-content ROI view; clicking a top post lands in the editor.
+A top post opens on what it earned, not on what it says: `/app/b/:id/studio/:contentId/results`
+shows revenue attributed to that post, what it cost to make broken down by kind, net, return, cost
+per enquiry, and the taps we counted ourselves. Reach appears only where a platform measured it;
+where nothing did, the panel says so instead of printing a number.
+
+**Status: complete.**
 
 ---
 
 ## Where the journey still breaks
 
-1. **Onboarding** does not collect the fields attribution depends on, and cannot be resumed.
-2. **Per-content ROI** does not exist as a view.
-3. **Mock publications** can still present invented view counts as real performance.
-4. **Accessibility**: most form controls have no accessible name.
+Nothing in the journey above is blocked by code any more. What is left is external:
 
-These are the honest blockers between here and a pilot. See
-[PILOT_READINESS.md](PILOT_READINESS.md).
+1. **No LLM key** — every piece of copy is deterministic mock text. The loop is real; the creative
+   input is not.
+2. **Meta App Review** — Instagram API publishing. Export-first is the working path and keeps
+   identical attribution.
+3. **No email provider** — a customer who forgets her password needs an operator. The sender is
+   built; it needs `EMAIL_FROM` plus a key.
+4. **Legal sign-off** — the server-side gate refuses to store a real business's data until named
+   counsel approves. That is deliberate and cannot be self-granted.
+
+See [PILOT_READINESS.md](PILOT_READINESS.md) and
+[FOUNDER_ACTIONS_REQUIRED.md](FOUNDER_ACTIONS_REQUIRED.md).
