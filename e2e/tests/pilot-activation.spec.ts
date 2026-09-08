@@ -21,7 +21,11 @@ test.describe.serial("export-first pilot path", () => {
     await page.goto(`/admin/pilot?cohort=${seeded.id}`);
     await waitForHeading(page, "Pilot operations");
     await expect(page.getByText("Pilot cockpit")).toBeVisible();
-    await expect(page.getByText("Glow & Grace Salon")).toBeVisible();
+    // The cockpit row specifically. The salon's name also appears in the activation card above,
+    // so a bare text match is ambiguous — assert the thing this test is about.
+    await expect(page.getByRole("link", { name: "Glow & Grace Salon" })).toBeVisible();
+    // §40. The activation check is the first thing an operator should see about that salon.
+    await expect(page.getByText("Can this salon go live?")).toBeVisible();
     // Success hypotheses render, and unmeasurable windows say so rather than showing 0.
     await expect(page.getByText("Pilot success hypotheses")).toBeVisible();
     await expect(page.getByText("Not measurable yet").first()).toBeVisible();
@@ -108,7 +112,7 @@ test.describe.serial("export-first pilot path", () => {
     // The cockpit is operator territory; the customer session cannot follow us in.
     await operatorLogin(page);
     await page.goto("/admin/pilot");
-    await expect(page.getByText("Glow & Grace Salon")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Glow & Grace Salon" })).toBeVisible();
   });
 
   test("real customer data gate is off and blocks until acknowledged", async ({ page }) => {
