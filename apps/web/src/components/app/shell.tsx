@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -114,50 +115,9 @@ export function AppShell({
    * It used to be a plain div: Escape did nothing, focus stayed on the page behind the overlay,
    * and a keyboard or switch-control user could tab straight into content hidden behind a black
    * scrim with no way back. The pilot user is described as phone-first, which is exactly where
-   * this matters.
+   * this matters. The trap itself lives in one place so the public site cannot ship a worse copy.
    */
-  useEffect(() => {
-    if (!open) return;
-    const drawer = drawerRef.current;
-    const opener = menuButtonRef.current;
-    const focusable = () =>
-      Array.from(
-        drawer?.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        ) ?? [],
-      ).filter((el) => el.offsetParent !== null);
-
-    focusable()[0]?.focus();
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setOpen(false);
-        return;
-      }
-      if (e.key !== "Tab") return;
-      const items = focusable();
-      if (!items.length) return;
-      const first = items[0]!;
-      const last = items[items.length - 1]!;
-      const active = document.activeElement;
-      // Wrap at both ends so focus can never escape into the hidden page behind the drawer.
-      if (e.shiftKey && (active === first || !drawer?.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      // Send focus back where it came from, not to the top of the document.
-      opener?.focus();
-    };
-  }, [open]);
+  useFocusTrap(open, drawerRef, menuButtonRef, () => setOpen(false));
   const brandMatch = pathname.match(/^\/app\/b\/([^/]+)/);
   const activeBrand = brandMatch ? brands.find((b) => b.id === brandMatch[1]) : undefined;
   const base = activeBrand ? `/app/b/${activeBrand.id}` : null;

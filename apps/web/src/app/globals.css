@@ -89,9 +89,11 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  /* Devanagari sits in the same stack rather than behind a language class, so a Hinglish string
+     resolves glyph by glyph without anyone having to tag it. */
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Roboto, "Noto Sans",
-    "Noto Sans Devanagari", sans-serif;
+    var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Noto Sans", sans-serif;
 }
 
 @layer base {
