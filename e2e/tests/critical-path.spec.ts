@@ -79,7 +79,7 @@ test.describe.serial("critical path", () => {
     await page.getByTestId("blitz-approve").click();
     await expect(page.getByText("Preview ready")).toBeVisible({ timeout: 120_000 });
     await page.goto(`/app/b/${brandId}/studio`);
-    await waitForHeading(page, "Content Studio");
+    await waitForHeading(page, "Your content");
     await expect(page.locator('a[href*="/studio/"]').first()).toBeVisible();
   });
 

@@ -9,7 +9,7 @@ import { demoLogin, waitForHeading } from "./helpers";
 test("the owner sees what a reel will actually cost before creating it", async ({ page }) => {
   const brandId = await demoLogin(page);
   await page.goto(`/app/b/${brandId}/studio`);
-  await waitForHeading(page, /Create content|Content Studio/);
+  await waitForHeading(page, /Create content|Your content/);
 
   // Find a creative that still needs rendering; published ones are locked.
   const hrefs = (

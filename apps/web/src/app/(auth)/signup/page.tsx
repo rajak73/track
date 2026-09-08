@@ -10,9 +10,14 @@ export default async function SignupPage() {
   if (user) redirect("/app");
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
-      <p className="text-muted-foreground mt-1 text-sm">
-        Free plan includes 1 brand, the trend feed and 30 credits a month.
+      <h1 className="text-2xl font-semibold tracking-tight">Set up your business</h1>
+      {/*
+        This promised "1 brand, the trend feed and 30 credits a month" — a plan that has not been
+        decided, in words an owner does not use. Say what actually happens instead.
+      */}
+      <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">
+        A few minutes to tell us about your business, and GrowthOS will start suggesting what to
+        post. Nothing is published without you.
       </p>
       <SignupForm />
       <p className="text-muted-foreground mt-6 text-center text-sm">

@@ -39,7 +39,7 @@ test.describe.serial("export-first pilot path", () => {
     await page.waitForURL(/\/app\/b\/[^/]+$/);
     brandId = page.url().match(/\/app\/b\/([^/?]+)/)![1]!;
     await page.goto(`/app/b/${brandId}/studio`);
-    await waitForHeading(page, "Content Studio");
+    await waitForHeading(page, "Your content");
     await page.locator('a[href*="/studio/"]').first().click();
     await page.waitForURL(/\/studio\/[^/]+$/);
     contentId = page.url().match(/\/studio\/([^/?]+)/)![1]!;
