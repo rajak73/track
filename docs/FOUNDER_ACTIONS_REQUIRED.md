@@ -1,10 +1,42 @@
 # Founder actions required
 
-## Updated after the pilot UX closure phase
+## Updated after the provider-activation phase
 
-The product side of the pilot is done: every customer-blocking defect we could reproduce is fixed.
-Everything below is something only a human can obtain or decide. In rough order of what unblocks
-the most:
+The product side of the pilot is done, and so is the machinery for switching providers on:
+activation is a key plus one command, with a smoke target per provider that proves the product
+works rather than that the key is well-formed. See
+[PROVIDER_ACTIVATION.md](PROVIDER_ACTIVATION.md).
+
+**No provider credential exists in this repository.** Nothing below is engineering work.
+
+### Read this as three separate columns
+
+| Kind | What it means | Who |
+|---|---|---|
+| **ENGINEERING COMPLETE** | Built, tested, waiting on something else | done |
+| **FOUNDER ACTION** | An account, a card, a credential, a hosting decision | you |
+| **LEGAL / COUNSEL ACTION** | A qualified person's judgement, which no operator can substitute | counsel |
+
+| Item | Kind | Status |
+|---|---|---|
+| Provider adapters, smoke tests, cost guards | ENGINEERING COMPLETE | done |
+| Config validation, health probes, queue resilience | ENGINEERING COMPLETE | done |
+| Pilot activation gate and cockpit | ENGINEERING COMPLETE | done |
+| Export-first customer journey | ENGINEERING COMPLETE | done |
+| API keys (LLM, fal.ai, Sarvam, YouTube) | FOUNDER ACTION | not started |
+| Object storage account (R2 or S3) | FOUNDER ACTION | not started |
+| Transactional email account + verified sender | FOUNDER ACTION | not started |
+| Razorpay test keys | FOUNDER ACTION | not started |
+| Hosting account for staging | FOUNDER ACTION | not started |
+| Meta App Review submission | FOUNDER ACTION | not started |
+| Instagram OAuth consent flow | ENGINEERING, blocked on the credential above | not started |
+| Privacy notice, cookie notice, lawful basis | LEGAL / COUNSEL ACTION | drafts only |
+| Retention policy, DPR process, pilot agreement | LEGAL / COUNSEL ACTION | drafts only |
+
+Nothing in the last two rows can be approved by an engineer or an operator, and the code will not
+let them try: marking an artefact `APPROVED_BY_OPERATOR` does not open the gate.
+
+In rough order of what unblocks the most:
 
 ### 1. Legal sign-off (blocks every real customer)
 Counsel must approve the privacy notice, cookie notice, lawful-basis decision, retention policy,

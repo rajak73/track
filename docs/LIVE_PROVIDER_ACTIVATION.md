@@ -69,6 +69,31 @@ Verify any change with `GET /api/health` (shows the active AI mode) and the Inte
 | **Rollback** | Disconnect the account. Export-first publishing is always available and loses no attribution. |
 | **External approval** | **App Review required for live publishing on accounts you do not control.** This is the one blocker the pilot deliberately routes around. |
 
+### What is actually missing, in order
+
+Credentials are not the only gap, and calling this "blocked on Meta" hides two things that are
+ours to build. State: **`BLOCKED_EXTERNAL`** — but it is not blocked *only* externally.
+
+1. **App Review** — external, Meta's decision. Needed for any account you do not control.
+   Development mode covers one test salon with a role on the app, which is enough to prove the
+   adapter before review.
+2. **An OAuth consent flow — does not exist in this codebase.** There is no start route, no
+   callback, no token exchange. `InstagramGraphPublisher.publish()` requires `accessToken` and
+   `accountExternalId` from the `SocialAccount` row, and nothing can populate them today; the
+   POST that creates a social account cannot even carry a `providerKind`. Setting `META_APP_ID`
+   and `META_APP_SECRET` alone changes nothing, which is why Connections says "add a demo
+   account" rather than offering a button that pretends otherwise. **This is engineering work
+   that follows a credential, not something a key switches on.**
+3. **Publicly fetchable media.** Meta pulls the video from a URL we hand it (`video_url`), so the
+   app must be reachable from Meta's servers and the media URL must resolve for them. Publishing
+   uses a 6-hour signed URL. On local-disk storage behind a laptop this cannot work — object
+   storage and a public `APP_URL` are prerequisites, not optional polish.
+4. **A Business or Creator account** linked to a Facebook Page, on the salon's side. A personal
+   Instagram account cannot be published to by any API.
+
+Until 1 and 2 are both done, export-first is not a fallback — it is the product. It carries
+identical attribution, and the customer journey does not depend on this section at all.
+
 ## 5. WhatsApp Cloud API (messaging)
 
 | | |
