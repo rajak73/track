@@ -16,6 +16,36 @@ count is believable rather than flattering.
 
 Note on severities below: where an `ALREADY_FIXED` verdict was overturned to `CONFIRMED`, the severity field was left stale at `NONE`. The severities in these tables are the challenge-corrected ones.
 
+## Closure status (end of the pilot UX closure phase)
+
+The 13 customer-blocking P0s from the re-audit below have all been fixed, along with the
+lead-payment ordering regression the re-audit caught and several defects it filed as new. What
+follows records what changed, so the next audit can check the claim rather than take it.
+
+| # | Finding | What it is now |
+|---|---|---|
+| 21 | Bare domain kills brand creation | Setup normalises `aurasalon.in` → `https://aurasalon.in` in one place (`normalizeUrlValue`), validated per field with a message an owner can act on. Covered by `onboarding.test.ts` and `onboarding.spec.ts`. |
+| 37 | Partial onboarding failure strands her | The draft is a server row; `completeOnboarding` writes its `organizationId`/`brandId` back and reuses them, so a retry after a dropped connection updates rather than duplicates. |
+| 20 | Password reset has no delivery | A real sender exists (`packages/integrations/src/email`, Resend or Postmark over plain HTTPS — no new dependency). `emailDeliveryConfigured` now asks the factory, so a key without `EMAIL_FROM` reports the channel as unconfigured instead of claiming a link was sent. A provider rejection returns `channel: "none"`, never "check your email". |
+| 22 / 31 | Brand Brain invented and announced as fact | `BrandBrain.aiSuggestedFields` records every field a model filled in. The editor shows an "AI guess" chip per field and a banner naming them; pressing Save confirms only what she actually touched, never the whole record. |
+| 18 / 3 | Mock publications look real | The mock publisher no longer returns an instagram.com URL. `Publication.providerKind` is written at publish time. The Studio card drops "View post", says nothing was posted, and splits measured reach from clicks we count ourselves. `PostMetricSnapshot.sourceClass` and `ContentPerformanceRecord.sourceClass` are written, and the dashboard, Analytics, the timeline and the learning loop all exclude unmeasured reach while keeping clicks, enquiries, bookings and money. |
+| 34 | Premium seconds destroyed by a plan change | Purchased seconds are a durable balance (`Organization.premiumSecondsPurchasedUsed`); the plan allowance is spent first; a plan change no longer resets `currentPeriodStart`. |
+| 8 | Client gives up before the provider does | `waitForJob` waits 720s — above `VIDEO_TIMEOUT_MS` — backs off to 5s polls, and on giving up says the render is still running and warns against paying twice, with code `STILL_RUNNING` rather than `TIMEOUT`. |
+| 30 | "Create opportunity" false success | The route returns `created` and a reason (`AT_LIMIT` / `NO_FIT`); the button reports what happened and does not redirect to an unchanged queue. |
+| 32 | EDITOR gets an unsavable form | Every screen asks `can(role, permission)`. `permission-parity.test.ts` fails the build if any screen writes its own role list again. |
+| 50 / 10 | "Continue with OAuth" that creates a mock account | The dialog is titled "Add a demo account" and says what actually happens, including when credentials exist but the consent flow does not. |
+| 12 | Storage reports LIVE on half-configured S3 | Both the factory and the status board read one predicate, `s3Configured()`. |
+| 46 / 47 | Repeat customer's unpaid booking unsettleable | An outstanding conversion now outranks a settled one; the paid badge shows the total and sits beside "Mark paid". |
+| 28 | No per-content ROI view | `/app/b/:brand/studio/:content/results` — revenue, cost by kind, net, return, cost per enquiry, and reach only where a platform measured it. The dashboard's top-content rows link here. |
+
+Also fixed, filed by the re-audit as new: the setup wizard's endless "Loading your setup…" on a
+failed draft fetch; "Add a business" reusing a spent draft and renaming the first business; the
+offerings list surviving only as a count, so a closed tab lost the menu; and a newly created brand
+opening its trend feed on a wall of "Not yet scored for this brand".
+
+Still open and external: provider credentials, Meta App Review, an email sender, legal sign-off, a
+host. See [PILOT_READINESS.md](PILOT_READINESS.md).
+
 ## 2. CONFIRMED and customer-blocking — the phase work list
 
 Ordered by how hard they block the journey: she cannot get in, then she is told untrue things about her business, then money and outcomes are misreported, then surfaces that dead-end a task.

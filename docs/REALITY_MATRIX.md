@@ -22,7 +22,7 @@ row) and in the UI (provenance badges, simulated-data banners).
 | Capability | Class today | With credentials | Where enforced |
 |---|---|---|---|
 | Indian trend feed | `SYNTHETIC` — 24 seeded demo trends. Plausible Indian formats with **fictional** creators and metrics; they were never observed on any platform | `REAL` via YouTube Data API (`YOUTUBE_API_KEY`) | `Trend.sourceClass`; trend cards show a provenance badge and detection time |
-| Password reset email | `NOT_CONFIGURED` — no transactional email provider. Links are shown on screen in development; in production nothing is sent and the user is told so | `LIVE` with `RESEND_API_KEY` / `SMTP_URL` / `POSTMARK_API_KEY` | `getProviderHealth()` key `email`; visible on Connections and in `pnpm doctor` |
+| Password reset email | `NOT_CONFIGURED` — no transactional email provider. Links are shown on screen in development; in production nothing is sent and the user is told so | `LIVE` with `EMAIL_FROM` **and** `RESEND_API_KEY` or `POSTMARK_API_KEY`. The sender is implemented; SMTP is deliberately unsupported rather than silently dropped | `getEmailProvider()` — one factory answers both the send and `getProviderHealth()` key `email`, so the board cannot say LIVE for a channel that cannot deliver |
 | Manual trend curation | `CURATED` | unchanged | `curateTrend()` requires source URL + curator + written reason |
 
 > The seeded trend baseline used to be labelled `CURATED`, which the provenance model defines as
@@ -54,9 +54,9 @@ row) and in the UI (provenance badges, simulated-data banners).
 | Capability | Class today | With credentials | Where enforced |
 |---|---|---|---|
 | Export-first (download + manual upload) | `REAL` / `USER_SUPPLIED` confirmation | unchanged | `Publication.publishMode = "EXPORT"`; owner confirms with platform + post URL |
-| Instagram API publishing | `MOCK` publisher with full state machine | `BLOCKED_EXTERNAL` — Meta App Review | `providerKind`; mock accounts are labelled |
-| YouTube Shorts publishing | `MOCK` | `REAL` with OAuth (`YOUTUBE_CLIENT_*`) | same |
-| Post metrics | `MOCK` growth curves for mock publications | `REAL` from platform insights | `PostMetricSnapshot` inherits the publication's provider |
+| Instagram API publishing | `MOCK` publisher with full state machine | `BLOCKED_EXTERNAL` — Meta App Review | `Publication.providerKind`, written at publish time. The Studio card says nothing was posted, offers no "View post", and the mock URL is not an instagram.com address |
+| YouTube Shorts publishing | `MOCK` | `BLOCKED_EXTERNAL` — no OAuth consent flow exists in this codebase, whatever `YOUTUBE_CLIENT_*` says. The Connections dialog says so instead of offering "Continue with OAuth" | same |
+| Post metrics | `MOCK` growth curves for mock publications; `USER_SUPPLIED` for EXPORT, because nobody measured a post the owner put up by hand | `REAL` from platform insights | `PostMetricSnapshot.sourceClass` and `ContentPerformanceRecord.sourceClass`, both written at creation. Reach that is not `REAL` is excluded from every total, the timeline, per-content ROI and what the learning loop is trained on |
 
 ## Attribution and revenue
 
@@ -74,7 +74,9 @@ row) and in the UI (provenance badges, simulated-data banners).
 
 | Capability | Class today | Where enforced |
 |---|---|---|
-| Performance dataset | **`REAL`** — full lineage per publication | `ContentPerformanceRecord` |
+| Performance dataset | **`REAL`** — full lineage per publication, with the provenance of its reach recorded alongside | `ContentPerformanceRecord.sourceClass` |
+| What the ranker learns from | Reach only from `REAL` snapshots; clicks, enquiries, bookings and revenue from every post, because those are ours | `observedReachOnly()` in `recommendation-service.ts`, proven in `mock-honesty.itest.ts` |
+| Brand Brain facts | `USER_SUPPLIED` once confirmed; a model's guess is marked until she confirms it | `BrandBrain.aiSuggestedFields`; the editor labels each one and the banner names them |
 | Ranking from brand history | **`REAL`** once ≥3 samples exist | Proven in `learning-loop.itest.ts` |
 | Cohort priors when data is thin | `SYNTHETIC` — static industry constants, **not** derived from other customers | Explanation always discloses "cohort benchmarks" |
 | Cross-customer benchmarks | **Not built.** OD-08 defaults to no cross-customer data use | No code path aggregates across organizations |
