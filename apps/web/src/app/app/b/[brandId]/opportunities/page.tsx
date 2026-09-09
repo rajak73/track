@@ -15,6 +15,7 @@ export default async function OpportunitiesPage({
   const { brandId } = await params;
   await requireBrand(user.id, brandId);
   const ctx = await authorizeBrand(user.id, brandId, "opportunity:read");
+  const isCreator = ctx.brand.mode === "CREATOR";
   const all = await listOpportunities(user.id, brandId);
   const serial = all.map((o) => ({
     ...o,
@@ -27,7 +28,11 @@ export default async function OpportunitiesPage({
     <div>
       <PageHeader
         title="Ideas for you"
-        description="Swipe through today's content opportunities. Approve to generate a cheap preview; reject with a reason so the recommender learns."
+        description={
+          isCreator
+            ? "Ideas built from what is rising in your niche and the pillars you post under. Approve the ones that sound like you; rejecting teaches us just as much."
+            : "Swipe through today's content opportunities. Approve to generate a cheap preview; reject with a reason so the recommender learns."
+        }
       />
       <Blitz brandId={brandId} initial={serial} canDecide={can(ctx.role, "opportunity:decide")} />
     </div>

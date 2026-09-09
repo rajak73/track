@@ -9,6 +9,7 @@ import {
   VERTICAL_STATUS_LABELS,
   verticalRegistry,
   type BusinessVertical,
+  type ProductMode,
   type VerticalDefinition,
   type VerticalField,
 } from "@growthos/shared";
@@ -19,19 +20,34 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/fetcher";
 import { OfferingList, VerticalFieldInput, WhatsappPreview, type OfferingDraft } from "./steps";
+import {
+  GoalPicker,
+  ModePicker,
+  NichePicker,
+  PillarList,
+  PlatformPicker,
+  suggestionsForNiche,
+  type PillarDraft,
+} from "./creator-steps";
 
 type Step =
+  | "mode"
   | "vertical"
+  | "niche"
   | "basics"
   | "location"
   | "offerings"
+  | "platforms"
   | "audience"
+  | "goals"
+  | "pillars"
   | "conversion"
   | "style"
   | "assets"
   | "review";
 
 interface Draft {
+  mode: ProductMode;
   vertical: BusinessVertical;
   currentStep: Step;
   completedSteps: Step[];
@@ -44,27 +60,49 @@ interface Draft {
 }
 
 const TITLES: Record<Step, string> = {
+  mode: "What brings you here?",
   vertical: "What kind of business is this?",
+  niche: "What do you make content about?",
   basics: "About your business",
   location: "Where are you?",
   offerings: "What do you sell?",
+  platforms: "Where do you post?",
   audience: "Who are your customers?",
+  goals: "What are you trying to grow?",
+  pillars: "What do you post about?",
   conversion: "How do customers reach you?",
   style: "How should your content sound?",
   assets: "Photos and videos",
   review: "Ready to go",
 };
 
+/** The handful of questions a creator would find odd worded the business way. */
+const CREATOR_TITLES: Partial<Record<Step, string>> = {
+  basics: "About you",
+  audience: "Who are you making it for?",
+  assets: "Your photos and videos",
+};
+
 const WHY: Record<Step, string> = {
+  mode: "The rest of the questions depend on this one.",
   vertical: "It decides which trends we look for and what we call the things you sell.",
+  niche: "It decides which trends we look for and who we compare your results against.",
   basics: "This is what your content will talk about.",
   location: "Local trends and nearby customers depend on it.",
   offerings: "Content names a real thing at a real price, so we need your list.",
+  platforms: "Reels and Shorts are cut differently, so we need to know which you want.",
   audience: "Who we should sound like we are talking to.",
+  goals: "We lead with the number you actually care about.",
+  pillars: "Your recurring themes. Ideas get spread across them instead of chasing one topic.",
   conversion: "Without this we cannot tell which customers your content brought in.",
   style: "So the writing sounds like you and not like an advert.",
-  assets: "Your own photos always beat anything we can generate.",
+  assets: "Your own footage always beats anything we can generate.",
   review: "",
+};
+
+const CREATOR_WHY: Partial<Record<Step, string>> = {
+  basics: "The name and handle people already know you by.",
+  audience: "Who you are making it for, in your own words.",
 };
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -82,6 +120,42 @@ function parseOfferings(raw: string | undefined): OfferingDraft[] {
   }
 }
 
+/** Multi-select answers ride in the flat string map as one comma-separated value. */
+function listOf(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+function toggle(raw: string | undefined, value: string): string {
+  const list = listOf(raw);
+  // Order is meaningful for goals — the first chosen is the main one — so a re-tick appends
+  // rather than restoring an earlier position.
+  return (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]).join(",");
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={`${id}-error`} className="text-destructive text-sm" data-testid={`error-${id}`}>
+      {message}
+    </p>
+  );
+}
+
+function parsePillars(raw: string | undefined): PillarDraft[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? (parsed as PillarDraft[]).filter((p) => typeof p?.name === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export function OnboardingWizard({
   userName,
   additional = false,
@@ -92,9 +166,10 @@ export function OnboardingWizard({
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [step, setStep] = useState<Step>("vertical");
+  const [step, setStep] = useState<Step>("mode");
   const [form, setForm] = useState<Record<string, string>>({});
   const [offerings, setOfferings] = useState<OfferingDraft[]>([]);
+  const [pillars, setPillars] = useState<PillarDraft[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [busy, setBusy] = useState(false);
@@ -111,6 +186,7 @@ export function OnboardingWizard({
       setDraft(d);
       setForm(d.data ?? {});
       setOfferings(parseOfferings(d.data?.__offerings));
+      setPillars(parsePillars(d.data?.__pillars));
       const done = new Set(d.completedSteps);
       const next = d.steps.find((s) => !done.has(s)) ?? "review";
       setStep(next);
@@ -129,7 +205,10 @@ export function OnboardingWizard({
   }, [load]);
 
   const definition: VerticalDefinition = verticalRegistry.get(draft?.vertical ?? "SALON");
-  const steps = draft?.steps ?? ["vertical"];
+  const steps = draft?.steps ?? ["mode"];
+  const isCreator = draft?.mode === "CREATOR";
+  const title = (isCreator ? CREATOR_TITLES[step] : undefined) ?? TITLES[step];
+  const why = (isCreator ? CREATOR_WHY[step] : undefined) ?? WHY[step];
   const index = Math.max(0, steps.indexOf(step));
 
   /**
@@ -142,6 +221,7 @@ export function OnboardingWizard({
       completeStep?: Step;
       currentStep?: Step;
       vertical?: BusinessVertical;
+      mode?: ProductMode;
     }) => {
       setSaveState("saving");
       try {
@@ -161,7 +241,15 @@ export function OnboardingWizard({
   function validateStep(): boolean {
     const next: Record<string, string> = {};
     if (step === "basics" && !form.name?.trim())
-      next.name = "We need your business name to write anything.";
+      next.name = isCreator
+        ? "We need the name you post under."
+        : "We need your business name to write anything.";
+    if (step === "platforms" && !listOf(form.platforms).length)
+      next.platforms = "Pick at least one — Reels and Shorts are cut differently.";
+    if (step === "goals" && !listOf(form.goals).length)
+      next.goals = "Pick at least one, so we know which number to lead with.";
+    if (step === "pillars" && pillars.filter((p) => p.name.trim()).length < 2)
+      next.pillars = "Two or more, so your ideas are not all about one thing.";
     if (step === "location" && !form.location?.trim())
       next.location = "Add the area customers know you by.";
     if (step === "conversion")
@@ -189,6 +277,9 @@ export function OnboardingWizard({
       data.__offerings = JSON.stringify(kept);
       data.__offeringCount = String(kept.length);
     }
+    if (step === "pillars") {
+      data.__pillars = JSON.stringify(pillars.filter((p) => p.name.trim()));
+    }
     const ok = await persist({ data, completeStep: step, currentStep: target });
     setBusy(false);
     if (ok) setStep(target);
@@ -197,7 +288,9 @@ export function OnboardingWizard({
   async function finish() {
     setBusy(true);
     try {
-      await persist({ data: form, completeStep: "assets" });
+      const data = { ...form };
+      if (isCreator) data.__pillars = JSON.stringify(pillars.filter((p) => p.name.trim()));
+      await persist({ data, completeStep: "assets" });
       const res = await api<{ brandId: string; ready: boolean; missing: string[] }>(
         "/api/onboarding/complete",
         { method: "POST", json: { offerings: offerings.filter((o) => o.name.trim()) } },
@@ -263,10 +356,66 @@ export function OnboardingWizard({
         </div>
       </div>
 
-      <h1 className="text-2xl font-semibold">{TITLES[step]}</h1>
-      {WHY[step] ? <p className="text-muted-foreground mt-1 text-sm">{WHY[step]}</p> : null}
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      {why ? <p className="text-muted-foreground mt-1 text-sm">{why}</p> : null}
 
       <div className="mt-6 space-y-4">
+        {step === "mode" ? (
+          <ModePicker
+            value={draft.mode}
+            onPick={async (m) => {
+              setDraft((d) => (d ? { ...d, mode: m } : d));
+              await persist({ mode: m });
+            }}
+          />
+        ) : null}
+
+        {step === "niche" ? (
+          <NichePicker
+            value={form.niche ?? ""}
+            subNiche={form.subNiche ?? ""}
+            onPick={(v) => {
+              setForm({ ...form, niche: v });
+              // Offer this niche's usual themes, but never overwrite pillars already chosen.
+              if (!pillars.length) setPillars(suggestionsForNiche(v).slice(0, 3));
+            }}
+            onSubNiche={(v) => setForm({ ...form, subNiche: v })}
+          />
+        ) : null}
+
+        {step === "platforms" ? (
+          <>
+            <PlatformPicker
+              selected={listOf(form.platforms)}
+              frequency={form.postingFrequency ?? "TWICE_A_WEEK"}
+              onToggle={(pl) => setForm({ ...form, platforms: toggle(form.platforms, pl) })}
+              onFrequency={(f) => setForm({ ...form, postingFrequency: f })}
+            />
+            <FieldError id="platforms" message={errors.platforms} />
+          </>
+        ) : null}
+
+        {step === "goals" ? (
+          <>
+            <GoalPicker
+              selected={listOf(form.goals)}
+              onToggle={(g) => setForm({ ...form, goals: toggle(form.goals, g) })}
+            />
+            <FieldError id="goals" message={errors.goals} />
+          </>
+        ) : null}
+
+        {step === "pillars" ? (
+          <>
+            <PillarList
+              pillars={pillars}
+              suggestions={suggestionsForNiche(form.niche ?? "OTHER")}
+              onChange={setPillars}
+            />
+            <FieldError id="pillars" message={errors.pillars} />
+          </>
+        ) : null}
+
         {step === "vertical" ? (
           <VerticalPicker
             value={draft.vertical}
@@ -277,7 +426,43 @@ export function OnboardingWizard({
           />
         ) : null}
 
-        {step === "basics" ? (
+        {step === "basics" && isCreator ? (
+          <>
+            <Field
+              id="name"
+              label="What do you post as?"
+              value={form.name ?? ""}
+              error={errors.name}
+              onChange={(v) => setForm({ ...form, name: v })}
+              placeholder="Ananya Codes"
+            />
+            <Field
+              id="handle"
+              label="Your handle"
+              optional
+              hint="Without the @."
+              value={form.handle ?? ""}
+              onChange={(v) => setForm({ ...form, handle: v })}
+              placeholder="ananyacodes"
+            />
+            <div className="space-y-1.5">
+              <Label htmlFor="primaryLanguage">Main language for your content</Label>
+              <Select
+                id="primaryLanguage"
+                value={form.primaryLanguage ?? "en"}
+                onChange={(e) => setForm({ ...form, primaryLanguage: e.target.value })}
+              >
+                {Object.entries(LANGUAGES).map(([code, l]) => (
+                  <option key={code} value={code}>
+                    {l.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </>
+        ) : null}
+
+        {step === "basics" && !isCreator ? (
           <>
             <Field
               id="name"
@@ -365,13 +550,17 @@ export function OnboardingWizard({
 
         {step === "audience" ? (
           <div className="space-y-1.5">
-            <Label htmlFor="audience">Who comes to you?</Label>
+            <Label htmlFor="audience">{isCreator ? "Who watches you?" : "Who comes to you?"}</Label>
             <Textarea
               id="audience"
               rows={3}
               value={form.audience ?? ""}
               onChange={(e) => setForm({ ...form, audience: e.target.value })}
-              placeholder="Working women 25–40 in Bandra, mostly weekends"
+              placeholder={
+                isCreator
+                  ? "Engineering students and juniors in their first job, mostly on phones"
+                  : "Working women 25–40 in Bandra, mostly weekends"
+              }
               aria-describedby="audience-hint"
             />
             <p id="audience-hint" className="text-muted-foreground text-xs">

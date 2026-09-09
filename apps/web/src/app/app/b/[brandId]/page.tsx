@@ -10,7 +10,13 @@ import {
   Zap,
 } from "lucide-react";
 import { prisma } from "@growthos/db";
-import { getBrandDashboard, authorizeBrand, getNextBestActions } from "@growthos/core";
+import {
+  getBrandDashboard,
+  authorizeBrand,
+  getNextBestActions,
+  getCreatorHome,
+  getCreatorProfile,
+} from "@growthos/core";
 import { requireBrand, requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/app/page-header";
 import { StatCard } from "@/components/app/stat-card";
@@ -20,6 +26,7 @@ import { StatusBadge } from "@/components/app/status-badge";
 import { TimelineChart } from "@/components/app/charts";
 import { formatInr, formatNumber, percent, labelize, formatDateTime } from "@/lib/format";
 import { Progress } from "@/components/ui/misc";
+import { CreatorHome } from "@/components/app/creator-home";
 
 export const metadata = { title: "Dashboard" };
 
@@ -28,6 +35,45 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
   const { brandId } = await params;
   await requireBrand(user.id, brandId);
   const ctx = await authorizeBrand(user.id, brandId, "analytics:read");
+
+  // The one branch. Creator Mode is a different home screen, not the business dashboard with
+  // rupee tiles hidden — a creator has no revenue, no leads and no bookings, so rendering the
+  // business dashboard and blanking three quarters of it would show an emptier, more confusing
+  // version of a page that was never about them.
+  if (ctx.brand.mode === "CREATOR") {
+    const [home, creator, proposedIdeas] = await Promise.all([
+      getCreatorHome(user.id, brandId),
+      getCreatorProfile(brandId),
+      prisma.contentOpportunity.count({ where: { brandId, status: "PROPOSED" } }),
+    ]);
+    // A creator is not an industry in a city, so the business eyebrow would read as nonsense.
+    // Their niche and handle are what identifies the account to them.
+    const eyebrow = [
+      creator?.subNiche || creator?.nicheLabel,
+      creator?.handle ? `@${creator.handle}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return (
+      <div>
+        <PageHeader
+          eyebrow={eyebrow || "Creator"}
+          title={ctx.brand.name}
+          description="What needs you today, and how your audience is growing."
+          actions={
+            <Button asChild>
+              <Link href={`/app/b/${brandId}/opportunities`}>
+                <Sparkles />{" "}
+                {proposedIdeas > 0 ? `${proposedIdeas} ideas waiting` : "Get today's ideas"}
+              </Link>
+            </Button>
+          }
+        />
+        <CreatorHome data={home} base={`/app/b/${brandId}`} />
+      </div>
+    );
+  }
+
   const [dash, proposed, upcoming, needsApproval] = await Promise.all([
     getBrandDashboard(user.id, brandId),
     prisma.contentOpportunity.count({ where: { brandId, status: "PROPOSED" } }),

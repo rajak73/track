@@ -1,4 +1,10 @@
-import { getBrandDashboard, authorizeBrand } from "@growthos/core";
+import {
+  getBrandDashboard,
+  authorizeBrand,
+  getCreatorPerformanceForUser,
+  listCreatorResultsForUser,
+} from "@growthos/core";
+import { can } from "@growthos/shared";
 import { requireBrand, requireUser } from "@/lib/session";
 import { PageHeader } from "@/components/app/page-header";
 import { StatCard } from "@/components/app/stat-card";
@@ -7,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { BarsChart, TimelineChart } from "@/components/app/charts";
 import { formatInr, formatNumber, percent, labelize } from "@/lib/format";
 import { AnalyticsFilters } from "./filters";
+import { CreatorPerformance } from "./creator-performance";
 import {
   Table,
   TableBody,
@@ -30,7 +37,33 @@ export default async function AnalyticsPage({
   const { brandId } = await params;
   await requireBrand(user.id, brandId);
   const sp = await searchParams;
-  await authorizeBrand(user.id, brandId, "analytics:read");
+  const ctx = await authorizeBrand(user.id, brandId, "analytics:read");
+
+  // Creator Mode measures audience, not money. Rendering the business analytics page and
+  // blanking the rupee columns would leave a page whose every remaining number is a ratio the
+  // creator has no use for.
+  if (ctx.brand.mode === "CREATOR") {
+    const [summary, results] = await Promise.all([
+      getCreatorPerformanceForUser(user.id, brandId),
+      listCreatorResultsForUser(user.id, brandId),
+    ]);
+    return (
+      <div>
+        <PageHeader
+          title="Performance"
+          description="How your audience is growing, and which posts did it."
+        />
+        <CreatorPerformance
+          brandId={brandId}
+          summary={summary}
+          results={results}
+          canRecord={can(ctx.role, "performance:record")}
+          timezone={ctx.brand.timezone}
+        />
+      </div>
+    );
+  }
+
   const days = Number(sp.days ?? 30);
   const dash = await getBrandDashboard(user.id, brandId, {
     from: new Date(Date.now() - days * 864e5),
