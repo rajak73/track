@@ -103,6 +103,34 @@ export default async function PricingPage() {
           </p>
         </Section>
 
+        <Section className="border-t">
+          <div className="mx-auto max-w-2xl text-center">
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-primary text-xs font-semibold uppercase tracking-wider">
+                For creators
+              </span>
+              <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
+                Beta
+              </span>
+            </div>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight">
+              Creator plans are being shaped the same way
+            </h2>
+            {/* The entitlements exist in the product; the rupee figures are a working hypothesis
+                awaiting a founder decision. Publishing a number we might halve next month would
+                be the one thing on this page a visitor could hold against us. */}
+            <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
+              A free tier to try it with your own footage, and paid tiers that raise how much
+              finished content and how many premium AI seconds you get each month — metered
+              separately, for the same reason as above. The allowances are built; the prices are not
+              settled, so they are not on this page yet.
+            </p>
+            <Button asChild variant="outline" className="mt-6">
+              <Link href="/for-creators">See what Creator Mode does</Link>
+            </Button>
+          </div>
+        </Section>
+
         <ClosingCta signedIn={signedIn} />
       </main>
       <SiteFooter />

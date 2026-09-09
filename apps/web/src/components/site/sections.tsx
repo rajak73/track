@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Sparkles,
   Store,
+  Video,
   Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -479,6 +480,78 @@ export function ClosingCta({ signedIn }: { signedIn: boolean }) {
             <Link href="/how-it-works">See how it works</Link>
           </Button>
         </div>
+      </div>
+    </Section>
+  );
+}
+
+/**
+ * The umbrella band (§31, §32).
+ *
+ * GrowthOS serves two audiences with one engine, and the honest way to say so is to let each
+ * side state its own outcome in its own words rather than reaching for a sentence abstract
+ * enough to cover both — "grow your presence" would describe neither a salon's bookings nor a
+ * creator's followers.
+ *
+ * Business leads because it is what is shipping; Creator carries a Beta chip because it is, and
+ * a visitor deciding today deserves to know which of the two is further along.
+ */
+export function AudienceSplit() {
+  return (
+    <Section id="audiences" className="border-t">
+      <SectionHeading
+        eyebrow="One engine, two outcomes"
+        title="An AI organic growth engine"
+        body="The same machinery finds what is worth posting, builds it from what you already have, and learns from what happened. What differs is the outcome it is aiming at."
+        center
+      />
+      <div className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-2">
+        <Link
+          href="/for-businesses"
+          data-testid="audience-business"
+          className="bg-card hover:border-primary/40 group rounded-2xl border p-7 transition-colors"
+        >
+          <div className="flex items-center gap-2">
+            <Store className="text-primary size-5" />
+            <span className="text-xs font-semibold uppercase tracking-wider">For businesses</span>
+          </div>
+          <h3 className="mt-3 text-xl font-semibold tracking-tight">
+            Turn content into customers and revenue
+          </h3>
+          <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
+            Salons, cafés, studios and D2C brands. Every enquiry, booking and rupee traced back to
+            the post that brought it in.
+          </p>
+          <span className="text-primary mt-4 inline-flex items-center gap-1 text-sm font-medium">
+            See how it works for a business{" "}
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </span>
+        </Link>
+
+        <Link
+          href="/for-creators"
+          data-testid="audience-creator"
+          className="bg-card hover:border-primary/40 group rounded-2xl border p-7 transition-colors"
+        >
+          <div className="flex items-center gap-2">
+            <Video className="text-primary size-5" />
+            <span className="text-xs font-semibold uppercase tracking-wider">For creators</span>
+            <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
+              Beta
+            </span>
+          </div>
+          <h3 className="mt-3 text-xl font-semibold tracking-tight">
+            Know what to post and grow your audience
+          </h3>
+          <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
+            Ideas that fit your niche, Reels built from your own footage, and a record of what your
+            audience actually responded to.
+          </p>
+          <span className="text-primary mt-4 inline-flex items-center gap-1 text-sm font-medium">
+            See how it works for a creator{" "}
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </span>
+        </Link>
       </div>
     </Section>
   );
