@@ -22,7 +22,7 @@ export default async function CompetitorsPage({
   return (
     <div>
       <PageHeader
-        title="Competitor intelligence"
+        title="Others in your trade"
         description="Posting cadence, formats, hooks, themes and gaps across the accounts you track. Live Graph API sync activates with Meta credentials; until then posts are synthesized deterministically per handle."
         actions={<CompetitorActions brandId={brandId} />}
       />

@@ -32,8 +32,8 @@ export default async function TrendsPage({
   return (
     <div>
       <PageHeader
-        title="What's trending"
-        description="Scored transparently: velocity, freshness, engagement, niche & regional relevance, commercial intent, adaptability, brand safety, minus saturation. Brand fit is computed per brand."
+        title="What's worth posting"
+        description="What is rising right now, and how well each one fits you."
       />
       <TrendToolbar brandId={brandId} current={sp} />
       {trends.length === 0 ? (

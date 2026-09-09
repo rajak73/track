@@ -36,8 +36,8 @@ export default async function RevenuePage({ params }: { params: Promise<{ brandI
   return (
     <div>
       <PageHeader
-        title="Revenue & attribution"
-        description="Which content actually generated rupees. Last-touch by default; first-touch shown alongside. Multi-touch (linear) is architected for V1.1."
+        title="Revenue detail"
+        description="Every rupee, and the post it came from."
         actions={
           canManage ? (
             <RevenueActions
