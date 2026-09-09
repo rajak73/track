@@ -173,3 +173,25 @@ what to post. Nothing is published without you.
 | Attribution touch, revenue event, performance record | *(never shown)* |
 | Vertical | Trade / kind of business |
 | Content ROI: 17190% | Return on what it cost: 100×+ |
+
+
+## Two audiences (Creator Mode)
+
+The public site now serves two audiences under one umbrella. The homepage hero is unchanged — it
+is business-first because that is what is shipping — and an audience band sits directly beneath it
+letting each side state its own outcome in its own words. "Grow your presence" would describe
+neither a salon's bookings nor a creator's followers, so no attempt is made to write one sentence
+covering both.
+
+Navigation: For businesses · For creators · How it works · Pricing · Questions.
+
+**`/for-businesses`** keeps the promise that distinguishes GrowthOS from a scheduling tool:
+customers, bookings, attributed revenue. Creator Mode arriving does not make this page more
+general.
+
+**`/for-creators`** carries a **Beta** chip, in those words, above the signup button. Every claim
+on it is one the product can currently keep. Explicitly stated as *not* offered: automatic
+Instagram publishing, brand deals, and any promise about income.
+
+**Pricing** still has no plan table — the founder has not set prices, and a made-up number is worse
+than none. The creator section says the allowances are built and the prices are not settled.

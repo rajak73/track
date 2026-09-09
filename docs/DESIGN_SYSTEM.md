@@ -251,3 +251,20 @@ Honest list; these are real and unfixed. Full detail in [UX_AUDIT.md](UX_AUDIT.m
   real revenue look identical on a phone.
 - **Form labels** are fixed in the booking/payment flow; the rest of the app still has many
   controls without an associated label.
+
+
+## Creator Mode surfaces
+
+No new tokens, components or patterns. Creator surfaces are built from the same `Card`,
+`StatCard`, `Table layout="cards"`, `Badge` and `ProvenanceBadge` primitives as the business
+surfaces, at the same breakpoints (390 / 430 / 768 / 1024 / 1440).
+
+Two conventions are worth stating because they are honesty rules wearing visual clothes:
+
+- **`ProvenanceBadge` appears wherever a creator metric appears.** Manual entries badge as
+  *Entered by you*; demo data badges as *Simulated*. A creator metric with no badge is a bug.
+- **Empty state, never a zero row.** A published post with no numbers renders "No numbers yet"
+  spanning the metric columns. Rendering `0` there would be a claim that the post failed.
+
+Onboarding controls are plain buttons and inputs with large targets and a single column — the mode
+picker and niche grid are the first screens a creator sees, and most will see them on a phone.

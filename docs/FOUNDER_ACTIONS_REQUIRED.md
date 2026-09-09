@@ -56,6 +56,20 @@ There is a Railway config in your home directory from June, but no CLI installed
 linked to this repository, so nothing has been started. Provisioning hosting spends your money and
 creates real resources, so it waits for you to say go rather than being done on your behalf.
 
+## LEGAL — Creator Mode is not covered by the current drafts
+
+The counsel gate is intact and Creator Mode does not bypass it. But the artefacts awaiting review
+were written for a salon processing its own customers' data, and a creator is a different subject:
+their handle, niche and audience description are personal data about an individual; their footage
+usually shows their own face and voice, so the identity-consent model no longer has a separate
+subject and account holder; and content is produced in their name and voice.
+
+Before a real creator is onboarded, counsel needs to approve the privacy notice, terms, DPA and
+identity-consent language **extended to cover a creator as their own data subject**. Until then
+Creator Mode stays on the demo workspace, labelled Beta.
+
+Details in [CREATOR_PILOT_RUNBOOK.md](CREATOR_PILOT_RUNBOOK.md).
+
 ## EXTERNAL PLATFORM APPROVAL — not needed for the pilot
 
 **Meta App Review**, for automatic Instagram publishing. Not required: export-first is the launch
