@@ -49,7 +49,7 @@ export default async function LeadsPage({
     <div>
       <PageHeader
         title="Customers"
-        description="Every lead carries its attribution touches — first touch, last touch and the tracking link that brought it in."
+        description="Everyone who got in touch, and the post that brought them."
         actions={
           canManage ? (
             <>

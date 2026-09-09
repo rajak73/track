@@ -19,7 +19,7 @@ export default async function BrainPage({ params }: { params: Promise<{ brandId:
     <div>
       <PageHeader
         title="Your business"
-        description="Shared context for every trend score, hook, script, caption and localization. Edit anything — your edits always win over extraction."
+        description="What GrowthOS knows about your business. Everything it writes comes from this, and your edits always win."
       />
       {brain ? (
         <BrainEditor
