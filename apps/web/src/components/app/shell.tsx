@@ -5,25 +5,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
-  Brain,
   Building2,
-  CalendarDays,
   ChevronsUpDown,
-  Coins,
-  CreditCard,
-  Flame,
-  IndianRupee,
-  LayoutDashboard,
   LogOut,
   Menu,
-  Plug,
   Rocket,
-  Scissors,
   Settings,
   ShieldCheck,
   Sparkles,
-  Swords,
-  Users,
+  Sun,
   UsersRound,
   Wand2,
   X,
@@ -31,7 +21,6 @@ import {
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
-import { verticalLabels } from "@/lib/vertical";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/misc";
 import {
@@ -75,73 +64,40 @@ export interface ShellOrg {
  */
 type NavSection = { group: string; items: { href: string; label: string; icon: LucideIcon }[] };
 
+/**
+ * Five destinations for a business, four for a creator (simplicity pass §2).
+ *
+ * This used to be sixteen items in five groups. Nothing has been deleted — trends, competitors,
+ * the schedule, the business profile, connections, billing and the revenue detail all still
+ * exist and are all reachable from one Settings page. What changed is that they are no longer
+ * presented as daily work, because they are not: an owner opens this between clients and needs
+ * to know what to post, what to approve, who enquired and what it earned.
+ *
+ * Groups are gone too. Five labelled items do not need to be sorted into categories, and the
+ * category headings were doing more to imply size than to aid navigation.
+ */
 const BRAND_NAV: NavSection[] = [
   {
-    group: "Every day",
+    group: "",
     items: [
-      { href: "", label: "Home", icon: LayoutDashboard },
+      { href: "", label: "Today", icon: Sun },
       { href: "/opportunities", label: "Ideas", icon: Sparkles },
       { href: "/studio", label: "Content", icon: Wand2 },
-      { href: "/calendar", label: "Schedule", icon: CalendarDays },
-    ],
-  },
-  {
-    group: "Customers & money",
-    items: [
       { href: "/leads", label: "Customers", icon: UsersRound },
-      { href: "/revenue", label: "Revenue", icon: IndianRupee },
-      { href: "/analytics", label: "Performance", icon: BarChart3 },
-    ],
-  },
-  {
-    group: "Your business",
-    items: [
-      { href: "/brain", label: "Business profile", icon: Brain },
-      { href: "/setup", label: "__SETUP__", icon: Scissors },
-      { href: "/integrations", label: "Connections", icon: Plug },
-    ],
-  },
-  {
-    group: "Explore",
-    items: [
-      { href: "/trends", label: "What's trending", icon: Flame },
-      { href: "/competitors", label: "Others in your trade", icon: Swords },
+      { href: "/analytics", label: "Results", icon: BarChart3 },
     ],
   },
 ];
 
-/**
- * Creator navigation (§36).
- *
- * Not the business list with items hidden: a creator has no customers, no revenue and nothing to
- * price, so those modules are absent rather than empty. Shared routes keep their paths — Ideas is
- * still /opportunities — because the pages behind them are the same pages, reading a different
- * mode. That is the whole point of one engine with two modes.
- */
 const CREATOR_NAV: NavSection[] = [
   {
-    group: "Every day",
+    group: "",
     items: [
-      { href: "", label: "Home", icon: LayoutDashboard },
+      { href: "", label: "Today", icon: Sun },
       { href: "/opportunities", label: "Ideas", icon: Sparkles },
       { href: "/studio", label: "Content", icon: Wand2 },
-      { href: "/calendar", label: "Schedule", icon: CalendarDays },
+      { href: "/analytics", label: "Results", icon: BarChart3 },
     ],
-  },
-  {
-    group: "Your audience",
-    items: [{ href: "/analytics", label: "Performance", icon: BarChart3 }],
-  },
-  {
-    group: "Your channel",
-    items: [
-      { href: "/creator", label: "Creator profile", icon: Brain },
-      { href: "/integrations", label: "Connections", icon: Plug },
-    ],
-  },
-  {
-    group: "Explore",
-    items: [{ href: "/trends", label: "What's trending", icon: Flame }],
   },
 ];
 
@@ -149,18 +105,13 @@ function navFor(mode: string | undefined): NavSection[] {
   return mode === "CREATOR" ? CREATOR_NAV : BRAND_NAV;
 }
 
-const ORG_NAV = [
-  { href: "/app/brands", label: "Brands", icon: Building2 },
-  { href: "/app/team", label: "Team", icon: Users },
-  { href: "/app/billing", label: "Billing & credits", icon: CreditCard },
-  { href: "/app/settings", label: "Settings", icon: Settings },
-];
+/** Everything that is real, occasionally needed, and not daily work. One link, one page. */
+const SETTINGS_ITEM = { href: "/settings", label: "Settings", icon: Settings };
 
 export function AppShell({
   user,
   orgs,
   brands,
-  credits,
   ai,
   children,
 }: {
@@ -173,7 +124,6 @@ export function AppShell({
   };
   orgs: ShellOrg[];
   brands: ShellBrand[];
-  credits: number;
   ai: { mode: string; llm: string };
   children: ReactNode;
 }) {
@@ -197,65 +147,44 @@ export function AppShell({
   const base = activeBrand ? `/app/b/${activeBrand.id}` : null;
   const org = orgs[0];
 
+  const navLink = (href: string, label: string, icon: LucideIcon, exact = false) => {
+    const Icon = icon;
+    const active = exact ? pathname === href : pathname.startsWith(href);
+    return (
+      <li key={href}>
+        <Link
+          href={href}
+          onClick={() => setOpen(false)}
+          aria-current={active ? "page" : undefined}
+          className={cn(
+            "flex items-center gap-2.5 rounded-lg px-2.5 py-2 font-medium transition-colors",
+            active
+              ? "bg-primary/10 text-primary"
+              : "text-foreground/80 hover:bg-accent hover:text-foreground",
+          )}
+        >
+          <Icon className="size-4" /> {label}
+        </Link>
+      </li>
+    );
+  };
+
   const nav = (
     <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-4 text-sm">
-      {activeBrand && base
-        ? navFor(activeBrand.mode).map((section) => (
-            <div key={section.group}>
-              <div className="text-muted-foreground mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider">
-                {section.group}
-              </div>
-              <ul className="space-y-0.5">
-                {section.items.map((item) => {
-                  const label =
-                    item.label === "__SETUP__"
-                      ? verticalLabels(activeBrand?.vertical).setupLabel
-                      : item.label;
-                  const href = `${base}${item.href}`;
-                  const active = item.href === "" ? pathname === base : pathname.startsWith(href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={href}
-                        onClick={() => setOpen(false)}
-                        aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "flex items-center gap-2.5 rounded-lg px-2.5 py-2 font-medium transition-colors",
-                          active
-                            ? "bg-primary/10 text-primary"
-                            : "text-foreground/80 hover:bg-accent hover:text-foreground",
-                        )}
-                      >
-                        <item.icon className="size-4" /> {label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))
-        : null}
-      <div>
-        <div className="text-muted-foreground mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider">
-          Account
-        </div>
+      {activeBrand && base ? (
         <ul className="space-y-0.5">
-          {ORG_NAV.map((item) => (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 font-medium transition-colors",
-                  pathname.startsWith(item.href)
-                    ? "bg-primary/10 text-primary"
-                    : "text-foreground/80 hover:bg-accent hover:text-foreground",
-                )}
-              >
-                <item.icon className="size-4" /> {item.label}
-              </Link>
-            </li>
-          ))}
+          {navFor(activeBrand.mode).flatMap((section) =>
+            section.items.map((item) =>
+              navLink(`${base}${item.href}`, item.label, item.icon, item.href === ""),
+            ),
+          )}
+        </ul>
+      ) : null}
+      <div className="mt-auto">
+        <ul className="space-y-0.5">
+          {base
+            ? navLink(`${base}${SETTINGS_ITEM.href}`, SETTINGS_ITEM.label, SETTINGS_ITEM.icon)
+            : navLink("/app/settings", "Settings", Settings)}
           {user.isSuperAdmin ? (
             <li>
               <Link
@@ -356,18 +285,10 @@ export function AppShell({
           {brandSwitcher}
         </div>
         {nav}
-        <div className="border-t p-3">
-          <Link
-            href="/app/billing"
-            className="bg-muted flex items-center justify-between rounded-lg px-3 py-2 text-xs"
-          >
-            <span className="flex items-center gap-1.5 font-medium">
-              <Coins className="size-3.5 text-amber-500" /> {credits.toLocaleString("en-IN")}{" "}
-              credits
-            </span>
-            <span className="text-muted-foreground">{org?.plan}</span>
-          </Link>
-        </div>
+        {/* The credit balance and plan name used to be pinned to the bottom of every screen.
+            Neither is a decision an owner makes during her day, and a running balance in the
+            corner turns every action into a spending question (§2). Both live in Settings →
+            Plan and usage. */}
       </aside>
 
       {open ? (
