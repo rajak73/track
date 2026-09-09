@@ -30,8 +30,8 @@ export default async function OpportunitiesPage({
         title="Ideas for you"
         description={
           isCreator
-            ? "Ideas built from what is rising in your niche and the pillars you post under. Approve the ones that sound like you; rejecting teaches us just as much."
-            : "Swipe through today's content opportunities. Approve to generate a cheap preview; reject with a reason so the recommender learns."
+            ? "What is worth posting for your niche this week. Create the ones that sound like you; skipping teaches us just as much."
+            : "What is worth posting this week. Create the ones you like; skipping teaches us just as much."
         }
       />
       <Blitz brandId={brandId} initial={serial} canDecide={can(ctx.role, "opportunity:decide")} />

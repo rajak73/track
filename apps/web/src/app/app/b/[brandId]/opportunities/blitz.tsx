@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Bookmark, Check, Clock, Coins, Info, Pencil, RefreshCw, Sparkles, X } from "lucide-react";
+import { Check, Clock, Info, Pencil, RefreshCw, Sparkles, X } from "lucide-react";
 import {
   REJECTION_REASONS,
   REJECTION_REASON_LABELS,
@@ -279,10 +279,12 @@ export function Blitz({
                 >
                   Reject
                 </div>
+                {/* Format, theme, language. The objective enum, the trend status and the credit
+                    estimate were all here; none of them changes what a person decides, and a
+                    number labelled "credits" on a card asking for a yes invites the wrong
+                    question entirely (§4). */}
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge>{labelize(current.format)}</Badge>
-                  <Badge variant="outline">{labelize(current.language)}</Badge>
-                  <Badge variant="outline">{current.objective}</Badge>
                   {current.contentPillarName ? (
                     <Badge variant="outline" data-testid="idea-pillar">
                       {current.contentPillarName}
@@ -294,11 +296,7 @@ export function Blitz({
                         labelize(current.destination)}
                     </Badge>
                   ) : null}
-                  {current.trend ? <StatusBadge status={current.trend.trendStatus} /> : null}
-                  <span className="text-muted-foreground ml-auto flex items-center gap-1 text-xs">
-                    <Coins className="size-3.5 text-amber-500" /> ~{current.estimatedCredits}{" "}
-                    credits
-                  </span>
+                  <Badge variant="outline">{labelize(current.language)}</Badge>
                 </div>
                 <h2 className="mt-4 text-2xl font-semibold leading-tight">“{current.hook}”</h2>
                 <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
@@ -320,62 +318,53 @@ export function Blitz({
                     className="hover:bg-accent mt-3 block rounded-lg border p-2.5 text-xs"
                     onPointerDown={(e) => e.stopPropagation()}
                   >
-                    <div className="text-muted-foreground">
-                      Based on trend · score {Math.round(current.trend.overallTrendScore)} ·{" "}
-                      {current.trend.sourcePlatform} · {current.trend.region}
-                    </div>
+                    <div className="text-muted-foreground">Because this is rising</div>
                     <div className="mt-0.5 font-medium">{current.trend.title}</div>
                   </Link>
                 ) : null}
+                {/* One primary action, named for what it does. Four unlabelled circles asked the
+                    owner to learn an icon language before she could say yes (§1, §4). */}
                 <div
-                  className="mt-5 flex items-center justify-center gap-3"
+                  className="mt-5 flex flex-col gap-2 sm:flex-row"
                   onPointerDown={(e) => e.stopPropagation()}
                 >
                   <Button
-                    variant="outline"
                     size="lg"
-                    className="h-12 w-12 rounded-full border-red-300 p-0 text-red-600 hover:bg-red-50"
-                    onClick={() => setRejecting(current)}
-                    disabled={busy || !canDecide}
-                    aria-label="Reject"
-                    data-testid="blitz-reject"
-                  >
-                    <X className="size-5" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    className="h-11 w-11 rounded-full p-0"
-                    onClick={() => decide(current, "SAVE")}
-                    disabled={busy || !canDecide}
-                    aria-label="Save for later"
-                  >
-                    <Bookmark className="size-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    className="h-11 w-11 rounded-full p-0"
-                    onClick={() => setEditing(current)}
-                    disabled={busy || !canDecide}
-                    aria-label="Edit"
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                  <Button
-                    size="lg"
-                    className="h-12 w-12 rounded-full bg-emerald-600 p-0 hover:bg-emerald-600/90"
+                    className="sm:flex-1"
                     onClick={() => decide(current, "APPROVE")}
                     disabled={busy || !canDecide}
-                    aria-label="Approve"
                     data-testid="blitz-approve"
                   >
-                    <Check className="size-5" />
+                    <Check /> Create this
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setEditing(current)}
+                    disabled={busy || !canDecide}
+                    data-testid="blitz-edit"
+                  >
+                    <Pencil /> Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="lg"
+                    onClick={() => setRejecting(current)}
+                    disabled={busy || !canDecide}
+                    data-testid="blitz-reject"
+                  >
+                    Skip
                   </Button>
                 </div>
-                <p className="text-muted-foreground mt-3 text-center text-[11px]">
-                  Drag right to approve, left to reject · {proposed.length - 1} more
-                </p>
+                <button
+                  type="button"
+                  className="text-muted-foreground mt-3 w-full text-center text-[11px] hover:underline disabled:opacity-50"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => decide(current, "SAVE")}
+                  disabled={busy || !canDecide}
+                >
+                  Save for later · {proposed.length - 1} more after this
+                </button>
               </Card>
             </div>
             <div className="space-y-4">
@@ -419,29 +408,45 @@ export function Blitz({
                       <div className="text-muted-foreground">overall</div>
                     </div>
                   </div>
+                  {Array.isArray(current.scoreBreakdown.routing) ? (
+                    <div className="text-muted-foreground mt-2 rounded-md border border-dashed p-2 text-xs">
+                      <b className="text-foreground">How it will be made:</b>{" "}
+                      {(current.scoreBreakdown.routing as string[]).join(" · ")}
+                    </div>
+                  ) : null}
                 </details>
-                {Array.isArray(current.scoreBreakdown.routing) ? (
-                  <div className="text-muted-foreground mt-3 rounded-md border border-dashed p-2 text-xs">
-                    <b className="text-foreground">How it will be made:</b>{" "}
-                    {(current.scoreBreakdown.routing as string[]).join(" · ")}
-                  </div>
-                ) : null}
+                {/* The routing decisions and the cohort caveat are the engine explaining itself.
+                    They belong with the numbers, behind the same disclosure, not above the fold
+                    on a card that is asking for a yes (§4). */}
                 {current.scoreBreakdown.usesBrandHistory === false ? (
                   <p className="text-muted-foreground mt-2 text-[11px]">
-                    Uses cohort benchmarks — not enough brand history yet.
+                    Based on what works for similar businesses — we do not have enough of your own
+                    results yet.
                   </p>
                 ) : null}
               </Card>
-              {current.scoreBreakdown.reelPlan ? (
-                <ReelPlanBreakdown plan={current.scoreBreakdown.reelPlan} />
-              ) : null}
-              <Card className="text-muted-foreground p-4 text-xs">
-                <div className="text-foreground mb-1 text-sm font-semibold">
-                  Two-stage generation
-                </div>
-                Approve → script + storyboard + preview frames (≈1 credit). Approve the preview in
-                Studio → final render ({current.estimatedCredits} credits). Nothing expensive runs
-                before you say so.
+              {/* The segment-by-segment build and the two-stage credit explanation are real and
+                  still here, one click away. They were on screen by default, which meant the
+                  first thing a salon owner read about her own idea was video-production
+                  vocabulary and a credit ledger (§4, §6). What she needs by default is the
+                  promise underneath both: nothing expensive happens without her. */}
+              <Card className="p-4">
+                <p className="text-sm">
+                  <span className="font-medium">Nothing is made until you say so.</span>{" "}
+                  <span className="text-muted-foreground">
+                    Approving writes a script and a preview. You see it before anything is rendered.
+                  </span>
+                </p>
+                {current.scoreBreakdown.reelPlan ? (
+                  <details className="group mt-3">
+                    <summary className="text-muted-foreground cursor-pointer list-none text-xs hover:underline">
+                      How this reel would be built
+                    </summary>
+                    <div className="mt-3">
+                      <ReelPlanBreakdown plan={current.scoreBreakdown.reelPlan} />
+                    </div>
+                  </details>
+                ) : null}
               </Card>
             </div>
           </div>
