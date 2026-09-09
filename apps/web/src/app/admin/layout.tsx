@@ -1,13 +1,12 @@
 import { redirect } from "next/navigation";
 import { requireUser, getWorkspaceContext } from "@/lib/session";
 import { AppShell } from "@/components/app/shell";
-import { aiStatus, getCreditBalance } from "@growthos/core";
+import { aiStatus } from "@growthos/core";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   if (!user.isSuperAdmin) redirect("/app");
   const { orgs, brands } = await getWorkspaceContext(user.id);
-  const balance = orgs[0] ? await getCreditBalance(orgs[0].id) : 0;
   return (
     <AppShell
       user={user}
@@ -28,7 +27,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         organizationId: b.organizationId,
         completeness: b.brain?.completeness ?? 0,
       }))}
-      credits={balance}
       ai={aiStatus()}
     >
       {children}
