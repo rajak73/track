@@ -22,6 +22,11 @@ test.describe.serial("critical path", () => {
     await demoLogin(page);
     await page.goto("/app/brands/new");
 
+    // Adding a business starts a fresh draft, which opens on the product-mode question.
+    await page.getByTestId("mode-BUSINESS").click();
+    await page.getByTestId("onboarding-next").click();
+    await expect(page.getByTestId("vertical-SALON")).toBeVisible({ timeout: 60_000 });
+
     // The setup flow asks what the vertical says to ask; a salon is asked for the booking number
     // and locality that make attribution possible at all.
     await page.getByTestId("vertical-SALON").click();

@@ -45,6 +45,11 @@ test.describe.serial("export-first pilot dry run", () => {
     await page.getByRole("button", { name: /sign up|create account/i }).click();
     await expect(page.getByTestId("onboarding-wizard")).toBeVisible({ timeout: 120_000 });
 
+    // Setup opens by asking which product she is here for; a salon owner answers it once.
+    await page.getByTestId("mode-BUSINESS").click();
+    await page.getByTestId("onboarding-next").click();
+    await expect(page.getByTestId("vertical-SALON")).toBeVisible({ timeout: 60_000 });
+
     await page.getByTestId("vertical-SALON").click();
     await page.getByTestId("onboarding-next").click();
     await page.getByTestId("onboarding-name").fill(business);
