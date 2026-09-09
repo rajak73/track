@@ -228,11 +228,13 @@ export function OnboardingWizard({
         const d = await api<Draft>("/api/onboarding/draft", { method: "PATCH", json: patch });
         setDraft(d);
         setSaveState("saved");
-        return true;
+        // The saved draft is returned, not a boolean, because the server is the authority on
+        // which steps this flow has. Answering the first question changes the rest of them.
+        return d;
       } catch {
         // Never claim success. Her typing stays in local state so retrying costs nothing (§14).
         setSaveState("error");
-        return false;
+        return null;
       }
     },
     [],
@@ -269,7 +271,6 @@ export function OnboardingWizard({
   async function goNext() {
     if (!validateStep()) return;
     setBusy(true);
-    const target = steps[index + 1] ?? "review";
     const data = { ...form };
     if (step === "offerings") {
       // Store the list itself, not only its length: coming back the next day must return her menu.
@@ -280,9 +281,17 @@ export function OnboardingWizard({
     if (step === "pillars") {
       data.__pillars = JSON.stringify(pillars.filter((p) => p.name.trim()));
     }
-    const ok = await persist({ data, completeStep: step, currentStep: target });
+    // The next step is read off the draft the server just saved, never off the copy this
+    // component happened to be holding. Picking a mode rewrites the whole step list, and
+    // computing the target beforehand meant that tapping "I create content" and then Continue
+    // quickly enough sent the creator into the business flow — the save had not landed yet.
+    const saved = await persist({ data, completeStep: step });
+    if (saved) {
+      const target = saved.steps[saved.steps.indexOf(step) + 1] ?? "review";
+      setStep(target);
+      void persist({ currentStep: target });
+    }
     setBusy(false);
-    if (ok) setStep(target);
   }
 
   async function finish() {
@@ -364,8 +373,11 @@ export function OnboardingWizard({
           <ModePicker
             value={draft.mode}
             onPick={async (m) => {
+              if (m === draft.mode) return;
+              setBusy(true);
               setDraft((d) => (d ? { ...d, mode: m } : d));
               await persist({ mode: m });
+              setBusy(false);
             }}
           />
         ) : null}
@@ -778,19 +790,28 @@ function VerticalPicker({
 }
 
 function ReadinessSummary({ draft, onGo }: { draft: Draft; onGo: () => void }) {
+  // A creator has no customers to connect content to, so the business wording would be both
+  // wrong and the first thing they read (§47).
+  const creator = draft.mode === "CREATOR";
   return (
     <div data-testid="readiness-summary">
       <Card className={draft.ready ? "border-emerald-400/50" : "border-amber-400/50"}>
         <CardContent className="p-5">
           <h2 className="text-lg font-semibold">
             {draft.ready
-              ? "Your business is ready"
+              ? creator
+                ? "You are ready to post"
+                : "Your business is ready"
               : `${draft.missing.length} thing${draft.missing.length === 1 ? "" : "s"} left before your first content`}
           </h2>
           <p className="text-muted-foreground mt-1 text-sm">
             {draft.ready
-              ? "We have everything we need to start recommending content and tracking the customers it brings."
-              : "You can start now and add these later, but we cannot connect customers to your content until they are in."}
+              ? creator
+                ? "We have what we need to start suggesting content that fits your niche and your pillars."
+                : "We have everything we need to start recommending content and tracking the customers it brings."
+              : creator
+                ? "You can start now and add these later, but ideas will be more generic until they are in."
+                : "You can start now and add these later, but we cannot connect customers to your content until they are in."}
           </p>
           {draft.missing.length ? (
             <ul className="mt-3 space-y-1.5 text-sm" data-testid="readiness-missing">

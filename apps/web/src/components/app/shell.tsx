@@ -308,7 +308,13 @@ export function AppShell({
               {activeBrand?.name ?? "Select a brand"}
             </span>
             <span className="text-muted-foreground block truncate text-[11px]">
-              {activeBrand ? `${activeBrand.industry} · ${activeBrand.city ?? "India"}` : org?.name}
+              {/* A creator's industry is "other", which tells them nothing. Say what they are
+                  instead. */}
+              {activeBrand
+                ? activeBrand.mode === "CREATOR"
+                  ? `Creator · ${activeBrand.city ?? "India"}`
+                  : `${activeBrand.industry} · ${activeBrand.city ?? "India"}`
+                : org?.name}
             </span>
           </span>
           <ChevronsUpDown className="text-muted-foreground size-4" />
