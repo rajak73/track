@@ -145,11 +145,21 @@ test.describe.serial("salon pilot", () => {
 
     await page.goto(`/app/b/${brandId}/revenue`);
     await waitForHeading(page, "Revenue & attribution");
-    // RULE-06: the attribution model must be named, and every row must say where its number
-    // came from. The demo workspace's money is seeded, so it must read as simulated — a "Real"
-    // chip on invented revenue is the one badge that would actively mislead the owner.
+    // RULE-06: the attribution model must be named, and every money row must say where its
+    // number came from — a "Real" chip on revenue the platform never observed is the one badge
+    // that would actively mislead the owner.
+    //
+    // Assert that every row carries a chip, rather than that a SYNTHETIC one is present. The
+    // table shows the 20 most recent events and this suite records revenue against the shared
+    // demo workspace on every run, so the seeded rows are pushed out of that window over time.
+    // The old assertion was a timer: it went off once the 21st recorded event landed, failing
+    // on accumulated data volume rather than on a rule the product had broken.
     await expect(page.getByText(/attributed under last-touch/).first()).toBeVisible();
-    await expect(page.getByTestId("provenance-SYNTHETIC").first()).toBeVisible();
+    const shown = await page.getByRole("table").last().locator("tbody tr").count();
+    expect(shown, "no revenue rows on screen would make the badge check vacuous").toBeGreaterThan(
+      0,
+    );
+    await expect(page.getByTestId(/^provenance-/)).toHaveCount(shown);
     await expect(page.getByTestId("provenance-REAL")).toHaveCount(0);
   });
 
