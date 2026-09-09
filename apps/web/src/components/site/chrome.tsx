@@ -4,15 +4,16 @@ import { Button } from "@/components/ui/button";
 import { SiteMobileNav } from "./mobile-nav";
 
 /**
- * Public-site chrome (§29).
+ * Public-site chrome (§29, §31).
  *
- * Four destinations, not twelve. A visitor deciding whether this is for them needs the argument
- * (how it works), the proof it fits their trade (who it's for), the price, and the answers to the
- * three questions everyone asks. Everything else belongs on a page, not in a nav bar.
+ * Five destinations, not twelve. GrowthOS now serves two audiences, and the first thing a visitor
+ * has to do is work out which one they are — so those two pages come first, before the argument
+ * and the price. "Who it's for" moved onto the business page, where the trade list belongs.
  */
 export const NAV: { href: string; label: string }[] = [
+  { href: "/for-businesses", label: "For businesses" },
+  { href: "/for-creators", label: "For creators" },
   { href: "/how-it-works", label: "How it works" },
-  { href: "/#use-cases", label: "Who it's for" },
   { href: "/pricing", label: "Pricing" },
   { href: "/#faq", label: "Questions" },
 ];

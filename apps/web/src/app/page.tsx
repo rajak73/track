@@ -6,6 +6,7 @@ import { isDemoMode } from "@growthos/core";
 import { SiteHeader, SiteFooter } from "@/components/site/chrome";
 import { LoopVisual } from "@/components/site/loop-visual";
 import {
+  AudienceSplit,
   ClosingCta,
   Differentiation,
   Faq,
@@ -72,6 +73,7 @@ export default async function LandingPage() {
           </div>
         </Section>
 
+        <AudienceSplit />
         <ProductLoop />
         <Differentiation />
         <Outcomes />
