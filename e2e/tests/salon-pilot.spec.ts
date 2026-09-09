@@ -40,7 +40,7 @@ test.describe.serial("salon pilot", () => {
   }) => {
     await demoLogin(page);
     await page.goto(`/app/b/${brandId}/trends`);
-    await waitForHeading(page, /What.s trending/);
+    await waitForHeading(page, /What's worth posting/);
     // The demo baseline is invented, so it must carry the simulated chip — never the curated one,
     // which tells the owner a human verified a post that really happened.
     await expect(page.getByTestId("provenance-SYNTHETIC").first()).toBeVisible();
@@ -144,7 +144,7 @@ test.describe.serial("salon pilot", () => {
     expect(lead.revenueEvents.length, "no revenue until payment is marked").toBe(0);
 
     await page.goto(`/app/b/${brandId}/revenue`);
-    await waitForHeading(page, "Revenue & attribution");
+    await waitForHeading(page, "Revenue detail");
     // RULE-06: the attribution model must be named, and every money row must say where its
     // number came from — a "Real" chip on revenue the platform never observed is the one badge
     // that would actively mislead the owner.

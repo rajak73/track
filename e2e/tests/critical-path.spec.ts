@@ -10,11 +10,11 @@ test.describe.serial("critical path", () => {
   let trackingCode: string | undefined;
   const suffix = Date.now().toString(36);
 
-  test("demo login lands on a brand dashboard", async ({ page }) => {
+  test("demo login lands on Today", async ({ page }) => {
     const id = await demoLogin(page);
-    await waitForHeading(page, /Aura Botanicals|Glow|Spice|BoltCharge/);
-    // The dashboard now leads with what the content earned, not with workflow ratios.
-    await expect(page.getByText(/Revenue from content/i)).toBeVisible();
+    // Home leads with what to post, and the outcome numbers are one line underneath it.
+    await waitForHeading(page, /good (morning|afternoon|evening)/i);
+    await expect(page.getByTestId("today-summary")).toBeVisible();
     expect(id).toBeTruthy();
   });
 
@@ -57,7 +57,7 @@ test.describe.serial("critical path", () => {
   test("trend feed shows scored trends with brand fit", async ({ page }) => {
     await demoLogin(page);
     await page.goto(`/app/b/${brandId}/trends`);
-    await waitForHeading(page, /What.s trending/);
+    await waitForHeading(page, /What's worth posting/);
     const cards = page.locator('a[href*="/trends/"]');
     await expect(cards.first()).toBeVisible();
     expect(await cards.count()).toBeGreaterThan(5);
@@ -174,17 +174,23 @@ test.describe.serial("critical path", () => {
     await expect(page.getByText("Revenue recorded and attributed")).toBeVisible();
     await expect(page.getByText("₹2,499").first()).toBeVisible();
     await page.goto(`/app/b/${brandId}/analytics`);
-    await waitForHeading(page, "Performance");
+    await waitForHeading(page, "Results");
+    // Money leads. The efficiency ratios are still there, behind "See details" — which is where
+    // a ratio belongs on a screen an owner opens to find out what her content earned.
+    await expect(page.getByTestId("results-headline")).toContainText(/earned from content/i);
+    // The headline rounds for legibility; the exact rupee figure and the efficiency ratios are
+    // both under "See details", which is where precision belongs.
+    await page.getByTestId("results-details").locator("summary").click();
     await expect(page.getByText("Leads per post")).toBeVisible();
     await expect(page.locator("text=₹2,499").first()).toBeVisible();
+    // Today carries the same number as one quiet line rather than a tile.
     await page.goto(`/app/b/${brandId}`);
-    // Renamed for the owner: "Revenue per reel", not "Revenue / published post".
-    await expect(page.getByText(/Revenue per reel/i)).toBeVisible();
+    await expect(page.getByTestId("today-summary")).toContainText(/earned/i);
   });
 
   test("the top post answers what it earned, not what it says", async ({ page }) => {
     await demoLogin(page);
-    await page.goto(`/app/b/${brandId}`);
+    await page.goto(`/app/b/${brandId}/analytics`);
     // §23. Naming a top performer used to open a script editor. It opens the money now.
     await page.locator('a[href*="/results"]').first().click();
     await page.waitForURL(/\/results$/);

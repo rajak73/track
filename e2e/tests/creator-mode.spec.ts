@@ -98,9 +98,14 @@ test.describe.serial("a creator sets up and grows", () => {
     await page.waitForURL(/\/app\/b\//, { timeout: 120_000 });
     brandId = page.url().match(/\/app\/b\/([^/?]+)/)![1]!;
 
-    // §11: the next action dominates, and it is a creator's next action.
-    await expect(page.getByTestId("creator-next-action")).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId("creator-next-action")).toContainText(/what should i do next/i);
+    // §11/§3: Today greets her and gives her one thing to do. A creator who finished setup
+    // seconds ago may have no ideas generated yet, so either honest state is acceptable — what
+    // is not acceptable is a business dashboard.
+    await expect(page.getByTestId("today")).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("h1")).toContainText(/good (morning|afternoon|evening)/i);
+    const idea = page.getByTestId("today-idea");
+    const nothing = page.getByTestId("today-no-idea");
+    expect((await idea.count()) + (await nothing.count())).toBe(1);
   });
 
   test("navigation shows a creator's modules and none of the business ones", async ({ page }) => {
@@ -109,15 +114,22 @@ test.describe.serial("a creator sets up and grows", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await login(page, email, password);
     await page.goto(`/app/b/${brandId}`);
-    await waitForHeading(page, name);
+    // Today greets the person, so the workspace name is no longer the page heading.
+    await waitForHeading(page, /good (morning|afternoon|evening)/i);
     const nav = page.getByRole("navigation").first();
+    // Four destinations after the simplicity pass. Everything else, including the creator
+    // profile, is one click away in Settings rather than in the daily list.
+    await expect(nav.getByRole("link", { name: "Today" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Ideas" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Performance" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Creator profile" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Content" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Results" })).toBeVisible();
     // §36/§47: a creator has no customers, no revenue and nothing to price.
     await expect(nav.getByRole("link", { name: "Customers" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Revenue" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: /salon setup|business profile/i })).toHaveCount(0);
+    // And the profile is still reachable, from Settings.
+    await page.goto(`/app/b/${brandId}/settings`);
+    await expect(page.getByTestId("settings-Creator profile")).toBeVisible();
   });
 
   test("the profile page is editable and reports honest readiness", async ({ page }) => {
@@ -168,6 +180,7 @@ test.describe.serial("the creator loop on a seeded workspace", () => {
     const res = await page.request.get(`/api/brands/${brandId}/content?status=PUBLISHED`);
     const items = (await res.json()) as { data: { id: string }[] };
     await page.goto(`/app/b/${brandId}/studio/${items.data[0]!.id}`);
+    await page.getByTestId("storyboard-details").locator("summary").click();
     await expect(page.getByTestId("storyboard-HOOK")).toBeVisible({ timeout: 60_000 });
     // §15/§47: one storyboard engine, and "Ask them to book" is business language.
     const board = await page.getByTestId("storyboard-CTA").innerText();
@@ -178,7 +191,7 @@ test.describe.serial("the creator loop on a seeded workspace", () => {
   test("performance is about audience, and never about rupees", async ({ page }) => {
     brandId = await creatorWorkspace(page);
     await page.goto(`/app/b/${brandId}/analytics`);
-    await waitForHeading(page, /performance/i);
+    await waitForHeading(page, /results/i);
     await expect(page.getByText(/followers gained/i).first()).toBeVisible();
 
     // §24: a creator's headline numbers are audience, never money. Scoped to the metric tiles
@@ -197,7 +210,7 @@ test.describe.serial("the creator loop on a seeded workspace", () => {
   test("seeded numbers read as demo data, never as platform-reported", async ({ page }) => {
     brandId = await creatorWorkspace(page);
     await page.goto(`/app/b/${brandId}/analytics`);
-    await waitForHeading(page, /performance/i);
+    await waitForHeading(page, /results/i);
     // §21/§43: the demo workspace's invented reach must carry the simulated chip, and nothing
     // on the page may claim a platform measured it.
     await expect(page.getByTestId("provenance-SYNTHETIC").first()).toBeVisible();
@@ -207,7 +220,7 @@ test.describe.serial("the creator loop on a seeded workspace", () => {
   test("BR-C1: numbers a creator types are stored and shown as theirs", async ({ page }) => {
     brandId = await creatorWorkspace(page);
     await page.goto(`/app/b/${brandId}/analytics`);
-    await waitForHeading(page, /performance/i);
+    await waitForHeading(page, /results/i);
 
     const row = page.locator('[data-testid^="creator-result-"]').first();
     await expect(row).toBeVisible({ timeout: 60_000 });

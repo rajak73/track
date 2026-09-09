@@ -75,7 +75,7 @@ test.describe.serial("export-first pilot dry run", () => {
   test("2. her trend feed is scored before she ever opens it", async ({ page }) => {
     await ownerLogin(page);
     await page.goto(`/app/b/${brandId}/trends`);
-    await waitForHeading(page, /What.s trending/);
+    await waitForHeading(page, /What's worth posting/);
     // The failure this guards: a brand created a second ago showing a wall of "not yet scored".
     await expect(page.getByText(/Brand fit \d+/).first()).toBeVisible({ timeout: 60_000 });
   });
@@ -224,7 +224,7 @@ test.describe.serial("export-first pilot dry run", () => {
     await page.goto("/login");
     await page.getByTestId("demo-login").click();
     await page.waitForURL(/\/app\/b\//, { timeout: 120_000 });
-    await page.goto(`/app/b/${demoBrandId}`);
+    await page.goto(`/app/b/${demoBrandId}/analytics`);
     await page.locator('a[href*="/results"]').first().click();
     await page.waitForURL(/\/results$/);
     await expect(page.getByTestId("content-results")).toBeVisible();
