@@ -26,6 +26,7 @@ test.describe.serial("a salon owner sets up her business", () => {
 
   test("is told honestly which businesses GrowthOS is ready for", async ({ page }) => {
     await login(page, email, password);
+    await chooseBusiness(page);
     // A vertical whose architecture is proven must not be offered as though it were ready.
     await expect(page.getByTestId("vertical-SALON")).toContainText(/pilot ready/i);
     await expect(page.getByTestId("vertical-D2C")).toBeDisabled();
@@ -34,6 +35,7 @@ test.describe.serial("a salon owner sets up her business", () => {
 
   test("answers the questions a salon is actually asked", async ({ page }) => {
     await login(page, email, password);
+    await chooseBusiness(page);
 
     await page.getByTestId("vertical-SALON").click();
     await page.getByTestId("onboarding-next").click();
@@ -58,7 +60,8 @@ test.describe.serial("a salon owner sets up her business", () => {
     await expect(page.getByTestId("resume-banner")).toBeVisible();
     // Resumes where she stopped, not at step one.
     await expect(page.locator("h1")).toContainText(/what do you sell/i);
-    await expect(page.getByText(/Step 4 of/)).toBeVisible();
+    // Step 5, not 4: choosing a product mode is now the first question in the ladder.
+    await expect(page.getByText(/Step 5 of/)).toBeVisible();
   });
 
   test("finishes, and is told exactly what is still missing", async ({ page }) => {
@@ -150,6 +153,7 @@ test.describe.serial("a restaurant owner sets up the same product", () => {
 
   test("is asked what a restaurant is asked, and not what a salon is asked", async ({ page }) => {
     await login(page, email, password);
+    await chooseBusiness(page);
 
     await page.getByTestId("vertical-RESTAURANT").click();
     await page.getByTestId("onboarding-next").click();
@@ -216,4 +220,25 @@ async function login(page: Page, email: string, password: string) {
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /^log in$/i }).click();
   await page.waitForURL(/\/(onboarding|app)/, { timeout: 120_000 });
+}
+
+/**
+ * Onboarding now opens by asking which product you are here for. A business owner answers it
+ * once; everything after this point is the flow that shipped before Creator Mode existed.
+ */
+async function chooseBusiness(page: Page) {
+  // Wait for the wizard to have loaded its draft before deciding which step is on screen —
+  // asking a spinner whether the mode picker is visible always answers no, and the flow then
+  // silently carries on against the wrong step.
+  await expect(page.getByTestId("onboarding-wizard")).toBeVisible({ timeout: 120_000 });
+  if (
+    await page
+      .getByTestId("mode-BUSINESS")
+      .isVisible()
+      .catch(() => false)
+  ) {
+    await page.getByTestId("mode-BUSINESS").click();
+    await page.getByTestId("onboarding-next").click();
+  }
+  await expect(page.getByTestId("vertical-SALON")).toBeVisible({ timeout: 60_000 });
 }
