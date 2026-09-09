@@ -52,6 +52,10 @@ Staging must have its own database and Redis, never production's, and never real
 The exact configuration is in [STAGING_SETUP.md](STAGING_SETUP.md) — note that staging is judged by
 production rules, so object storage and Redis are mandatory there, not optional.
 
+There is a Railway config in your home directory from June, but no CLI installed and no project
+linked to this repository, so nothing has been started. Provisioning hosting spends your money and
+creates real resources, so it waits for you to say go rather than being done on your behalf.
+
 ## EXTERNAL PLATFORM APPROVAL — not needed for the pilot
 
 **Meta App Review**, for automatic Instagram publishing. Not required: export-first is the launch
