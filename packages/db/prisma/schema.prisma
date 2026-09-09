@@ -25,36 +25,36 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  accounts     Account[]
-  sessions     Session[]
-  passwordResets PasswordResetToken[]
+  accounts        Account[]
+  sessions        Session[]
+  passwordResets  PasswordResetToken[]
   onboardingDraft OnboardingDraft?
-  memberships  OrganizationMember[]
-  decisions    ContentOpportunity[] @relation("OpportunityDecidedBy")
-  versions     ContentVersion[]
-  auditLogs    AuditLog[]
+  memberships     OrganizationMember[]
+  decisions       ContentOpportunity[] @relation("OpportunityDecidedBy")
+  versions        ContentVersion[]
+  auditLogs       AuditLog[]
 }
+
 /// One-time password reset token (production activation §3).
 ///
 /// Only a SHA-256 hash of the token is stored: a leaked database must not hand anyone a working
 /// reset link. The token itself exists only in the email that was sent.
 model PasswordResetToken {
-  id        String    @id @default(cuid())
-  userId    String
+  id          String    @id @default(cuid())
+  userId      String
   /// SHA-256 of the raw token. Never store or log the token itself.
-  tokenHash String    @unique
-  expiresAt DateTime
+  tokenHash   String    @unique
+  expiresAt   DateTime
   /// Set the moment the token is redeemed, making it single-use.
-  usedAt    DateTime?
+  usedAt      DateTime?
   requestedIp String?
-  createdAt DateTime  @default(now())
+  createdAt   DateTime  @default(now())
 
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([expiresAt])
 }
-
 
 model Account {
   id                String  @id @default(cuid())
@@ -93,6 +93,14 @@ model VerificationToken {
 enum OrgType {
   AGENCY
   BRAND
+}
+
+/// Which product a workspace is running: a business selling something, or a creator growing an
+/// audience. Orthogonal to `Brand.vertical` on purpose — a vertical says what a business sells
+/// and how it converts, which is a question Creator Mode does not have an answer to.
+enum ProductMode {
+  BUSINESS
+  CREATOR
 }
 
 /// Provenance class for every externally-sourced or user-entered fact (BRD §12.1).
@@ -160,29 +168,29 @@ enum OrgRole {
 }
 
 model Organization {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  type      OrgType  @default(BRAND)
-  timezone  String   @default("Asia/Kolkata")
-  isDemo    Boolean  @default(false)
+  id                          String   @id @default(cuid())
+  name                        String
+  slug                        String   @unique
+  type                        OrgType  @default(BRAND)
+  timezone                    String   @default("Asia/Kolkata")
+  isDemo                      Boolean  @default(false)
   /// Premium seconds bought in credit packs that have already been rendered with. Purchased
   /// seconds are paid for outright, so unlike the monthly plan allowance they must survive a
   /// plan change and a period roll; the only thing that reduces them is using them.
-  premiumSecondsPurchasedUsed Float @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  premiumSecondsPurchasedUsed Float    @default(0)
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
 
-  members       OrganizationMember[]
-  workspaces    Workspace[]
-  brands        Brand[]
-  subscription  Subscription?
-  creditLedger  CreditLedgerEntry[]
-  jobs          Job[]
-  generations   Generation[]
-  invitations   Invitation[]
-  auditLogs     AuditLog[]
-  trends        Trend[]
+  members      OrganizationMember[]
+  workspaces   Workspace[]
+  brands       Brand[]
+  subscription Subscription?
+  creditLedger CreditLedgerEntry[]
+  jobs         Job[]
+  generations  Generation[]
+  invitations  Invitation[]
+  auditLogs    AuditLog[]
+  trends       Trend[]
 }
 
 model OrganizationMember {
@@ -231,53 +239,58 @@ model Workspace {
 // =====================================================================
 
 model Brand {
-  id              String       @id @default(cuid())
+  id              String      @id @default(cuid())
   organizationId  String
   workspaceId     String
   name            String
   slug            String
   /// Legacy free-text industry, retained for existing rows and trend relevance.
-  industry        String       @default("other")
+  industry        String      @default("other")
   /// Which vertical pack supplies this brand's vocabulary and defaults.
   /// Core services never branch on this value — they resolve it through the registry.
-  vertical        String       @default("OTHER")
+  /// Meaningful only in BUSINESS mode; creator profiles leave it at OTHER.
+  vertical        String      @default("OTHER")
+  /// BUSINESS or CREATOR. Defaults to BUSINESS so every existing row keeps its behaviour.
+  mode            ProductMode @default(BUSINESS)
   city            String?
   region          String?
   website         String?
   instagramHandle String?
-  primaryLanguage String       @default("en")
-  timezone        String       @default("Asia/Kolkata")
+  primaryLanguage String      @default("en")
+  timezone        String      @default("Asia/Kolkata")
   logoAssetId     String?
-  onboardingStep  Int          @default(0)
-  isDemo          Boolean      @default(false)
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  onboardingStep  Int         @default(0)
+  isDemo          Boolean     @default(false)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 
-  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  workspace       Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  brain           BrandBrain?
-  socialAccounts  SocialAccount[]
-  competitors     Competitor[]
+  organization       Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspace          Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brain              BrandBrain?
+  socialAccounts     SocialAccount[]
+  competitors        Competitor[]
   competitorInsights CompetitorInsight[]
-  opportunities   ContentOpportunity[]
-  contentItems    ContentItem[]
-  assets          MediaAsset[]
-  trendScores     TrendBrandScore[]
-  trackingLinks   TrackingLink[]
-  leads           Lead[]
-  conversions     Conversion[]
-  revenueEvents   RevenueEvent[]
-  performance     ContentPerformanceRecord[]
-  insights        BrandInsight[]
-  whatsappMessages WhatsAppMessage[]
-  integrations    Integration[]
-  identityConsents IdentityConsent[]
-  generations     Generation[]
-  jobs            Job[]
-  webhookEvents   WebhookEvent[]
-  campaigns       Campaign[]
-  pilotMembership PilotMembership?
-  offerings       Offering[]
+  opportunities      ContentOpportunity[]
+  contentItems       ContentItem[]
+  assets             MediaAsset[]
+  trendScores        TrendBrandScore[]
+  trackingLinks      TrackingLink[]
+  leads              Lead[]
+  conversions        Conversion[]
+  revenueEvents      RevenueEvent[]
+  performance        ContentPerformanceRecord[]
+  insights           BrandInsight[]
+  whatsappMessages   WhatsAppMessage[]
+  integrations       Integration[]
+  identityConsents   IdentityConsent[]
+  generations        Generation[]
+  jobs               Job[]
+  webhookEvents      WebhookEvent[]
+  campaigns          Campaign[]
+  pilotMembership    PilotMembership?
+  offerings          Offering[]
+  creatorProfile     CreatorProfile?
+  contentPillars     ContentPillar[]
 
   @@unique([workspaceId, slug])
   @@index([organizationId])
@@ -289,25 +302,28 @@ model Brand {
 /// the whole thing away and the owner started at step one. The draft is keyed to the user because
 /// it exists before any organization or brand does.
 model OnboardingDraft {
-  id             String   @id @default(cuid())
-  userId         String   @unique
+  id             String      @id @default(cuid())
+  userId         String      @unique
   /// Which vertical the owner picked; drives every field the wizard asks for.
-  vertical       String   @default("SALON")
+  vertical       String      @default("SALON")
+  /// Which product the user said they are here for. Chosen at the very first step and it
+  /// decides which questions the wizard asks at all, not merely how they are worded.
+  mode           ProductMode @default(BUSINESS)
   /// The step they were last on, so a return resumes rather than restarts.
-  currentStep    String   @default("vertical")
+  currentStep    String      @default("vertical")
   /// Steps they have finished, for progress and for deciding where to resume.
-  completedSteps String[] @default([])
+  completedSteps String[]    @default([])
   /// Everything typed so far, keyed by field. Deliberately loose: the vertical registry decides
   /// which keys exist, and the engine must not need a migration to support a new vertical.
-  data           Json     @default("{}")
+  data           Json        @default("{}")
   /// Set once the draft has been turned into a real organization and brand.
   organizationId String?
   brandId        String?
   completedAt    DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, updatedAt])
 }
@@ -377,26 +393,26 @@ enum SocialAccountStatus {
 }
 
 model SocialAccount {
-  id            String              @id @default(cuid())
-  brandId       String
-  platform      Platform
-  handle        String
-  displayName   String?
-  externalId    String?
-  avatarUrl     String?
-  followers     Int                 @default(0)
-  status        SocialAccountStatus @default(CONNECTED)
-  providerKind  String              @default("MOCK") // MOCK | META | GOOGLE
-  accessTokenEnc String?            // encrypted at rest, never returned to client
+  id              String              @id @default(cuid())
+  brandId         String
+  platform        Platform
+  handle          String
+  displayName     String?
+  externalId      String?
+  avatarUrl       String?
+  followers       Int                 @default(0)
+  status          SocialAccountStatus @default(CONNECTED)
+  providerKind    String              @default("MOCK") // MOCK | META | GOOGLE
+  accessTokenEnc  String? // encrypted at rest, never returned to client
   refreshTokenEnc String?
-  tokenExpiresAt DateTime?
-  scopes        String[]            @default([])
-  lastError     String?
-  lastErrorAt   DateTime?
-  connectedAt   DateTime            @default(now())
-  lastSyncAt    DateTime?
-  brand         Brand               @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  publications  Publication[]
+  tokenExpiresAt  DateTime?
+  scopes          String[]            @default([])
+  lastError       String?
+  lastErrorAt     DateTime?
+  connectedAt     DateTime            @default(now())
+  lastSyncAt      DateTime?
+  brand           Brand               @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  publications    Publication[]
 
   @@unique([brandId, platform, handle])
 }
@@ -406,24 +422,24 @@ model SocialAccount {
 // =====================================================================
 
 model Competitor {
-  id         String   @id @default(cuid())
+  id         String           @id @default(cuid())
   brandId    String
   name       String
-  platform   Platform @default(INSTAGRAM)
+  platform   Platform         @default(INSTAGRAM)
   handle     String
   url        String?
-  followers  Int      @default(0)
-  dataSource DataSourceClass @default(USER_SUPPLIED)
+  followers  Int              @default(0)
+  dataSource DataSourceClass  @default(USER_SUPPLIED)
   lastSyncAt DateTime?
-  createdAt  DateTime @default(now())
-  brand      Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  createdAt  DateTime         @default(now())
+  brand      Brand            @relation(fields: [brandId], references: [id], onDelete: Cascade)
   posts      CompetitorPost[]
 
   @@unique([brandId, platform, handle])
 }
 
 model CompetitorPost {
-  id           String     @id @default(cuid())
+  id           String          @id @default(cuid())
   competitorId String
   externalId   String?
   url          String?
@@ -431,15 +447,15 @@ model CompetitorPost {
   hookType     String?
   theme        String?
   caption      String?
-  language     String     @default("en")
+  language     String          @default("en")
   publishedAt  DateTime
-  views        Int        @default(0)
-  likes        Int        @default(0)
-  comments     Int        @default(0)
-  shares       Int        @default(0)
+  views        Int             @default(0)
+  likes        Int             @default(0)
+  comments     Int             @default(0)
+  shares       Int             @default(0)
   sourceClass  DataSourceClass @default(USER_SUPPLIED)
-  observedAt   DateTime   @default(now())
-  competitor   Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  observedAt   DateTime        @default(now())
+  competitor   Competitor      @relation(fields: [competitorId], references: [id], onDelete: Cascade)
 
   @@index([competitorId, publishedAt])
 }
@@ -471,57 +487,57 @@ enum TrendStatus {
 }
 
 model Trend {
-  id                     String      @id @default(cuid())
-  organizationId         String?     // null = global; set for user-submitted/private trends
-  sourceProvider         String      // MANUAL | YOUTUBE | CONNECTED_ACCOUNT | COMPETITOR | USER_URL | LICENSED | META
+  id                     String   @id @default(cuid())
+  organizationId         String? // null = global; set for user-submitted/private trends
+  sourceProvider         String // MANUAL | YOUTUBE | CONNECTED_ACCOUNT | COMPETITOR | USER_URL | LICENSED | META
   sourcePlatform         Platform
   sourceUrl              String?
   sourceExternalId       String?
   sourceCreator          String?
-  sourceCreatorFollowers Int         @default(0)
+  sourceCreatorFollowers Int      @default(0)
   title                  String
-  description            String      @default("")
-  transcript             String      @default("")
-  hook                   String      @default("")
-  format                 String      @default("TEMPLATE_REEL")
-  category               String      @default("general")
-  subCategory            String      @default("")
-  language               String      @default("en")
-  region                 String      @default("Pan-India")
+  description            String   @default("")
+  transcript             String   @default("")
+  hook                   String   @default("")
+  format                 String   @default("TEMPLATE_REEL")
+  category               String   @default("general")
+  subCategory            String   @default("")
+  language               String   @default("en")
+  region                 String   @default("Pan-India")
   city                   String?
   audio                  String?
-  hashtags               String[]    @default([])
+  hashtags               String[] @default([])
   publishedAt            DateTime
-  detectedAt             DateTime    @default(now())
+  detectedAt             DateTime @default(now())
   thumbnailUrl           String?
 
-  views                  Int         @default(0)
-  likes                  Int         @default(0)
-  comments               Int         @default(0)
-  shares                 Int         @default(0)
-  saves                  Int         @default(0)
+  views    Int @default(0)
+  likes    Int @default(0)
+  comments Int @default(0)
+  shares   Int @default(0)
+  saves    Int @default(0)
 
-  viewVelocity           Float       @default(0) // per hour
-  likeVelocity           Float       @default(0)
-  commentVelocity        Float       @default(0)
-  shareVelocity          Float       @default(0)
+  viewVelocity    Float @default(0) // per hour
+  likeVelocity    Float @default(0)
+  commentVelocity Float @default(0)
+  shareVelocity   Float @default(0)
 
-  engagementRate         Float       @default(0)
-  freshnessScore         Float       @default(0)
-  velocityScore          Float       @default(0)
-  nicheRelevanceScore    Float       @default(0)
-  regionalRelevanceScore Float       @default(0)
-  commercialIntentScore  Float       @default(0)
-  brandSafetyScore       Float       @default(80)
-  adaptabilityScore      Float       @default(50)
-  saturationScore        Float       @default(0)
-  overallTrendScore      Float       @default(0)
-  scoreBreakdown         Json        @default("{}")
-  trendStatus            TrendStatus @default(EMERGING)
-  industries             String[]    @default([]) // niche tags used for relevance
+  engagementRate         Float              @default(0)
+  freshnessScore         Float              @default(0)
+  velocityScore          Float              @default(0)
+  nicheRelevanceScore    Float              @default(0)
+  regionalRelevanceScore Float              @default(0)
+  commercialIntentScore  Float              @default(0)
+  brandSafetyScore       Float              @default(80)
+  adaptabilityScore      Float              @default(50)
+  saturationScore        Float              @default(0)
+  overallTrendScore      Float              @default(0)
+  scoreBreakdown         Json               @default("{}")
+  trendStatus            TrendStatus        @default(EMERGING)
+  industries             String[]           @default([]) // niche tags used for relevance
   sourceClass            DataSourceClass    @default(CURATED)
   verificationStatus     VerificationStatus @default(UNVERIFIED)
-  fetchedAt              DateTime    @default(now())
+  fetchedAt              DateTime           @default(now())
   /// Who curated this entry and why (BRD §7). Manual curation is a valid pilot source;
   /// fake automation is not.
   curatedById            String?
@@ -529,15 +545,15 @@ model Trend {
   curationReason         String?
   verifiedAt             DateTime?
   niche                  String?
-  confidence             Float       @default(0.5) // 0..1 evidence confidence (snapshots, source class, verification)
-  isActive               Boolean     @default(true)
-  createdAt              DateTime    @default(now())
-  updatedAt              DateTime    @updatedAt
+  confidence             Float              @default(0.5) // 0..1 evidence confidence (snapshots, source class, verification)
+  isActive               Boolean            @default(true)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
 
-  organization           Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  snapshots              TrendSnapshot[]
-  brandScores            TrendBrandScore[]
-  opportunities          ContentOpportunity[]
+  organization  Organization?        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  snapshots     TrendSnapshot[]
+  brandScores   TrendBrandScore[]
+  opportunities ContentOpportunity[]
 
   @@unique([sourceProvider, sourceExternalId])
   @@index([overallTrendScore])
@@ -629,6 +645,11 @@ model ContentOpportunity {
   objective           String            @default("ENGAGEMENT")
   ctaType             String?
   offeringId          String?
+  /// Creator Mode: which content pillar this idea belongs to. The business counterpart is
+  /// offeringId — both answer "what is this account actually about".
+  contentPillarId     String?
+  /// Where this is meant to be posted (INSTAGRAM_REEL | YOUTUBE_SHORT). Null means unspecified.
+  destination         String?
   confidence          Float             @default(0.5)
   commercialRelevance Float             @default(0.5)
   estimatedCredits    Int               @default(2)
@@ -643,10 +664,10 @@ model ContentOpportunity {
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
 
-  brand               Brand             @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  trend               Trend?            @relation(fields: [trendId], references: [id], onDelete: SetNull)
-  decidedBy           User?             @relation("OpportunityDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
-  contentItems        ContentItem[]
+  brand        Brand         @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  trend        Trend?        @relation(fields: [trendId], references: [id], onDelete: SetNull)
+  decidedBy    User?         @relation("OpportunityDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  contentItems ContentItem[]
 
   @@index([brandId, status])
 }
@@ -666,54 +687,54 @@ enum ContentStatus {
 }
 
 model ContentItem {
-  id               String        @id @default(cuid())
-  brandId          String
-  opportunityId    String?
-  campaignId       String?
-  title            String
-  format           String
-  language         String        @default("en")
-  status           ContentStatus @default(DRAFT)
-  currentVersionId String?       @unique
-  scheduledAt      DateTime?
-  timezone         String        @default("Asia/Kolkata")
-  publishedAt      DateTime?
-  attributionCode  String        @unique
-  aiGenerated      Boolean       @default(true)
-  aiDisclosure     String        @default("AI-assisted content")
-  provenance       Json          @default("{}")
-  objective        String        @default("ENGAGEMENT")
-  ctaType          String?
-  offeringId       String?
-  generationCredits Int          @default(0)
-  generationCostUsd Float        @default(0)
+  id                String           @id @default(cuid())
+  brandId           String
+  opportunityId     String?
+  campaignId        String?
+  title             String
+  format            String
+  language          String           @default("en")
+  status            ContentStatus    @default(DRAFT)
+  currentVersionId  String?          @unique
+  scheduledAt       DateTime?
+  timezone          String           @default("Asia/Kolkata")
+  publishedAt       DateTime?
+  attributionCode   String           @unique
+  aiGenerated       Boolean          @default(true)
+  aiDisclosure      String           @default("AI-assisted content")
+  provenance        Json             @default("{}")
+  objective         String           @default("ENGAGEMENT")
+  ctaType           String?
+  offeringId        String?
+  generationCredits Int              @default(0)
+  generationCostUsd Float            @default(0)
   /// Rupee COGS breakdown for this creative (BRD §6). Stored so pilot economics are
   /// answerable without recomputing from Generation rows.
-  cogsBreakdown    Json          @default("{}")
-  supportIntensity SupportIntensity @default(NO_MANUAL_HELP)
-  supportNote      String?
-  verdict          CreativeVerdict?
-  verdictReasons   String[]      @default([])
-  verdictNote      String?
-  verdictAt        DateTime?
-  verdictById      String?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  cogsBreakdown     Json             @default("{}")
+  supportIntensity  SupportIntensity @default(NO_MANUAL_HELP)
+  supportNote       String?
+  verdict           CreativeVerdict?
+  verdictReasons    String[]         @default([])
+  verdictNote       String?
+  verdictAt         DateTime?
+  verdictById       String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
-  brand            Brand         @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  opportunity      ContentOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
-  campaign         Campaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
-  currentVersion   ContentVersion? @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
-  versions         ContentVersion[] @relation("ItemVersions")
-  publications     Publication[]
-  trackingLinks    TrackingLink[]
-  generations      Generation[]
-  performance      ContentPerformanceRecord[]
-  leadsFirst       Lead[]        @relation("LeadFirstTouch")
-  leadsLast        Lead[]        @relation("LeadLastTouch")
-  touches          AttributionTouch[]
-  conversions      Conversion[]
-  revenueEvents    RevenueEvent[]
+  brand          Brand                      @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  opportunity    ContentOpportunity?        @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  campaign       Campaign?                  @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  currentVersion ContentVersion?            @relation("CurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  versions       ContentVersion[]           @relation("ItemVersions")
+  publications   Publication[]
+  trackingLinks  TrackingLink[]
+  generations    Generation[]
+  performance    ContentPerformanceRecord[]
+  leadsFirst     Lead[]                     @relation("LeadFirstTouch")
+  leadsLast      Lead[]                     @relation("LeadLastTouch")
+  touches        AttributionTouch[]
+  conversions    Conversion[]
+  revenueEvents  RevenueEvent[]
 
   @@index([brandId, status])
   @@index([brandId, scheduledAt])
@@ -721,34 +742,34 @@ model ContentItem {
 }
 
 model ContentVersion {
-  id                  String      @id @default(cuid())
-  contentItemId       String
-  version             Int
-  language            String      @default("en")
-  region              String?
-  hook                String      @default("")
-  caption             String      @default("")
-  script              Json        @default("[]") // scenes [{index,durationSec,onScreenText,voiceover,visual}]
-  cta                 String      @default("")
-  hashtags            String[]    @default([])
-  templateKey         String?
-  storyboard          Json        @default("{}")
-  previewAssetIds     String[]    @default([])
-  finalAssetIds       String[]    @default([])
-  stage               String      @default("PREVIEW") // PREVIEW | FINAL
-  reelPlan            Json        @default("{}") // hybrid 30s composition: segments with source + premium seconds
-  premiumSeconds      Float       @default(0)
-  estimatedCredits    Int         @default(0)
-  localizedFromId     String?
-  culturalNotes       String[]    @default([])
-  createdById         String?
-  note                String?
-  createdAt           DateTime    @default(now())
+  id               String   @id @default(cuid())
+  contentItemId    String
+  version          Int
+  language         String   @default("en")
+  region           String?
+  hook             String   @default("")
+  caption          String   @default("")
+  script           Json     @default("[]") // scenes [{index,durationSec,onScreenText,voiceover,visual}]
+  cta              String   @default("")
+  hashtags         String[] @default([])
+  templateKey      String?
+  storyboard       Json     @default("{}")
+  previewAssetIds  String[] @default([])
+  finalAssetIds    String[] @default([])
+  stage            String   @default("PREVIEW") // PREVIEW | FINAL
+  reelPlan         Json     @default("{}") // hybrid 30s composition: segments with source + premium seconds
+  premiumSeconds   Float    @default(0)
+  estimatedCredits Int      @default(0)
+  localizedFromId  String?
+  culturalNotes    String[] @default([])
+  createdById      String?
+  note             String?
+  createdAt        DateTime @default(now())
 
-  contentItem         ContentItem @relation("ItemVersions", fields: [contentItemId], references: [id], onDelete: Cascade)
-  currentOf           ContentItem? @relation("CurrentVersion")
-  createdBy           User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  generations         Generation[]
+  contentItem ContentItem  @relation("ItemVersions", fields: [contentItemId], references: [id], onDelete: Cascade)
+  currentOf   ContentItem? @relation("CurrentVersion")
+  createdBy   User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  generations Generation[]
 
   @@unique([contentItemId, version])
 }
@@ -763,42 +784,42 @@ enum AssetKind {
 }
 
 model MediaAsset {
-  id          String    @id @default(cuid())
-  brandId     String
-  kind        AssetKind
+  id                         String    @id @default(cuid())
+  brandId                    String
+  kind                       AssetKind
   /// Durable identity of the bytes. The URL a browser should fetch is derived from this at read
   /// time (see packages/core/src/media-url.ts) and is deliberately NOT stored: persisting an
   /// absolute URL freezes one origin into every row, so moving host would orphan them all.
-  storageKey  String
-  mimeType    String
-  sizeBytes   Int       @default(0)
-  width       Int?
-  height      Int?
-  durationSec Float?
-  source      String    @default("UPLOAD") // UPLOAD | GENERATED | RENDERED | SEED
+  storageKey                 String
+  mimeType                   String
+  sizeBytes                  Int       @default(0)
+  width                      Int?
+  height                     Int?
+  durationSec                Float?
+  source                     String    @default("UPLOAD") // UPLOAD | GENERATED | RENDERED | SEED
   /// Lifecycle state (production activation §8): UPLOADED | PROCESSING | READY | FAILED |
   /// ARCHIVED | DELETED. Only intermediates are ever cleaned up automatically; a
   /// customer-approved source asset is never deleted by a policy.
-  lifecycle   String    @default("READY")
+  lifecycle                  String    @default("READY")
   /// Set when the bytes have been removed from object storage but the row is kept for history.
-  purgedAt    DateTime?
+  purgedAt                   DateTime?
   /// Semantic type from the vertical asset vocabulary (BEFORE_AFTER, FOOD_IMAGE, ...).
   /// `kind` stays the technical media type; this is what the creative router reasons about.
-  assetType   String?
-  label       String?
-  tags        String[]  @default([])
-  metadata    Json      @default("{}")
+  assetType                  String?
+  label                      String?
+  tags                       String[]  @default([])
+  metadata                   Json      @default("{}")
   /// Rights and consent for reuse (BRD §18). Before/after media can contain identifiable
   /// customers, so reuse as marketing media requires an explicit business confirmation.
-  uploadedById            String?
-  customerConsentConfirmed Boolean  @default(false)
-  commercialUseConfirmed   Boolean  @default(false)
-  aiEditAllowed            Boolean  @default(false)
-  consentNote              String?
-  consentRecordedAt        DateTime?
-  containsIdentifiablePerson Boolean @default(false)
-  createdAt   DateTime  @default(now())
-  brand       Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  uploadedById               String?
+  customerConsentConfirmed   Boolean   @default(false)
+  commercialUseConfirmed     Boolean   @default(false)
+  aiEditAllowed              Boolean   @default(false)
+  consentNote                String?
+  consentRecordedAt          DateTime?
+  containsIdentifiablePerson Boolean   @default(false)
+  createdAt                  DateTime  @default(now())
+  brand                      Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
 
   @@index([brandId, kind])
   @@index([lifecycle, createdAt])
@@ -832,6 +853,69 @@ model Offering {
   @@index([brandId, active])
 }
 
+// =====================================================================
+// CREATOR MODE
+//
+// A creator profile is to Creator Mode what the offerings list and the vertical pack are to
+// Business Mode: the account's own answer to "what is this, and who is it for". It sits beside
+// BrandBrain rather than replacing it — voice, languages, audience and banned words are the
+// same concepts for both modes and the content engine already reads them from there.
+// =====================================================================
+
+model CreatorProfile {
+  id                  String   @id @default(cuid())
+  brandId             String   @unique
+  /// Public-facing name, which is often not the legal name on the account.
+  displayName         String   @default("")
+  /// @handle without the @, as used on the primary platform.
+  handle              String   @default("")
+  /// Key from the creator niche registry (TECHNOLOGY, BEAUTY, ...).
+  niche               String   @default("OTHER")
+  /// Free text — "React tutorials for first-job engineers" says more than any taxonomy can.
+  subNiche            String   @default("")
+  primaryPlatform     String   @default("INSTAGRAM")
+  secondaryPlatforms  String[] @default([])
+  /// Who they are making it for, in their words.
+  audienceDescription String   @default("")
+  /// Keys from the creator goal registry. Order is meaningful: the first is what the
+  /// performance page leads with.
+  goals               String[] @default([])
+  /// How often they intend to post. Drives the "you have not posted in N days" nudge, and is an
+  /// intention rather than a measurement.
+  postingFrequency    String   @default("TWICE_A_WEEK")
+  /// Preferred closing ask — follow, comment, save, watch the next one.
+  preferredCta        String   @default("FOLLOW")
+  /// Existing profiles, so onboarding can show what already exists rather than asking twice.
+  existingHandles     Json     @default("{}")
+  /// Style notes the generator should honour: pacing, humour, on-camera or voiceover.
+  contentStyle        String   @default("")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  brand Brand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+}
+
+/// A recurring theme a creator posts under. The creator counterpart to Offering — it tells the
+/// recommendation engine what this account is about — but it is never sold, priced or booked,
+/// and Creator UI must never call it a service.
+model ContentPillar {
+  id          String   @id @default(cuid())
+  brandId     String
+  /// Preset key from CONTENT_PILLAR_PRESETS, or CUSTOM for one the creator invented.
+  key         String   @default("CUSTOM")
+  name        String
+  description String   @default("")
+  active      Boolean  @default(true)
+  /// Higher sorts first; also marks the pillars worth building content around.
+  priority    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  brand       Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@unique([brandId, name])
+  @@index([brandId, active])
+}
+
 model CreativeTemplate {
   id          String   @id @default(cuid())
   key         String   @unique
@@ -845,14 +929,14 @@ model CreativeTemplate {
 }
 
 model Campaign {
-  id        String   @id @default(cuid())
-  brandId   String
-  name      String
-  objective String   @default("LEADS")
-  startsAt  DateTime?
-  endsAt    DateTime?
-  createdAt DateTime @default(now())
-  brand     Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  id           String        @id @default(cuid())
+  brandId      String
+  name         String
+  objective    String        @default("LEADS")
+  startsAt     DateTime?
+  endsAt       DateTime?
+  createdAt    DateTime      @default(now())
+  brand        Brand         @relation(fields: [brandId], references: [id], onDelete: Cascade)
   contentItems ContentItem[]
 }
 
@@ -876,41 +960,41 @@ enum GenerationStatus {
 }
 
 model Generation {
-  id             String           @id @default(cuid())
+  id                   String           @id @default(cuid())
   /// Null for platform-level work (e.g. classifying a global curated trend). The cost is
   /// still recorded so admin margin reporting stays complete.
-  organizationId String?
-  brandId        String?
-  contentItemId  String?
-  versionId      String?
-  kind           GenerationKind
-  task           String // e.g. "script", "hook", "localize", "brand_extract"
-  provider       String
-  model          String
-  tier           String           @default("cheap") // cheap | medium | premium
-  inputTokens    Int?
-  outputTokens   Int?
-  latencyMs      Int              @default(0)
-  costUsd        Float            @default(0)
-  credits        Int              @default(0)
-  status         GenerationStatus @default(SUCCESS)
-  retryCount     Int              @default(0)
-  error          String?
-  qualityScore   Float?
-  approved       Boolean?
-  promptSummary  String?
+  organizationId       String?
+  brandId              String?
+  contentItemId        String?
+  versionId            String?
+  kind                 GenerationKind
+  task                 String // e.g. "script", "hook", "localize", "brand_extract"
+  provider             String
+  model                String
+  tier                 String           @default("cheap") // cheap | medium | premium
+  inputTokens          Int?
+  outputTokens         Int?
+  latencyMs            Int              @default(0)
+  costUsd              Float            @default(0)
+  credits              Int              @default(0)
+  status               GenerationStatus @default(SUCCESS)
+  retryCount           Int              @default(0)
+  error                String?
+  qualityScore         Float?
+  approved             Boolean?
+  promptSummary        String?
   /// Live media-provider accounting (BRD §4).
-  externalId     String?
+  externalId           String?
   requestedDurationSec Float?
   actualDurationSec    Float?
   estimatedCostUsd     Float?
-  resultUrl      String?
-  createdAt      DateTime         @default(now())
+  resultUrl            String?
+  createdAt            DateTime         @default(now())
 
-  organization   Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  brand          Brand?           @relation(fields: [brandId], references: [id], onDelete: SetNull)
-  contentItem    ContentItem?     @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
-  version        ContentVersion?  @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  brand        Brand?          @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  contentItem  ContentItem?    @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
+  version      ContentVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, createdAt])
   @@index([brandId])
@@ -935,56 +1019,60 @@ enum PublicationStatus {
 }
 
 model Publication {
-  id              String            @id @default(cuid())
-  contentItemId   String
-  socialAccountId String
-  platform        Platform
-  status          PublicationStatus @default(QUEUED)
-  idempotencyKey  String            @unique
-  externalPostId  String?
-  externalUrl     String?
-  attempts        Int               @default(0)
-  maxAttempts     Int               @default(3)
-  lastError       String?
-  scheduledFor    DateTime
-  publishedAt     DateTime?
-  providerKind    String            @default("MOCK")
+  id                  String            @id @default(cuid())
+  contentItemId       String
+  socialAccountId     String
+  platform            Platform
+  status              PublicationStatus @default(QUEUED)
+  idempotencyKey      String            @unique
+  externalPostId      String?
+  externalUrl         String?
+  attempts            Int               @default(0)
+  maxAttempts         Int               @default(3)
+  lastError           String?
+  scheduledFor        DateTime
+  publishedAt         DateTime?
+  providerKind        String            @default("MOCK")
   /// Export-first pilot path: the owner posts manually and confirms it here (BRD §9).
-  publishMode     String            @default("API") // API | EXPORT
-  exportedAt      DateTime?
+  publishMode         String            @default("API") // API | EXPORT
+  exportedAt          DateTime?
   markedPublishedById String?
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
-  contentItem     ContentItem       @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
-  socialAccount   SocialAccount     @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
-  metrics         PostMetricSnapshot[]
-  touches         AttributionTouch[]
-  trackingLinks   TrackingLink[]
-  performance     ContentPerformanceRecord[]
+  contentItem   ContentItem                @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount              @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  metrics       PostMetricSnapshot[]
+  touches       AttributionTouch[]
+  trackingLinks TrackingLink[]
+  performance   ContentPerformanceRecord[]
 
   @@index([status, scheduledFor])
   @@index([contentItemId])
 }
 
 model PostMetricSnapshot {
-  id             String      @id @default(cuid())
-  publicationId  String
-  capturedAt     DateTime    @default(now())
-  views          Int         @default(0)
-  impressions    Int         @default(0)
-  reach          Int         @default(0)
-  watchTimeSec   Int         @default(0)
-  likes          Int         @default(0)
-  comments       Int         @default(0)
-  shares         Int         @default(0)
-  saves          Int         @default(0)
-  profileVisits  Int         @default(0)
-  linkClicks     Int         @default(0)
-  whatsappClicks Int         @default(0)
-  followsGained  Int         @default(0)
-  sourceClass    DataSourceClass @default(MOCK)
-  publication    Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  id                String          @id @default(cuid())
+  publicationId     String
+  capturedAt        DateTime        @default(now())
+  views             Int             @default(0)
+  impressions       Int             @default(0)
+  reach             Int             @default(0)
+  watchTimeSec      Int             @default(0)
+  likes             Int             @default(0)
+  comments          Int             @default(0)
+  shares            Int             @default(0)
+  saves             Int             @default(0)
+  profileVisits     Int             @default(0)
+  linkClicks        Int             @default(0)
+  whatsappClicks    Int             @default(0)
+  followsGained     Int             @default(0)
+  /// YouTube's counterpart to followsGained. Kept separate because a creator growing Shorts
+  /// subscribers and one growing Instagram followers are chasing two different numbers, and
+  /// summing them would report a total neither platform shows.
+  subscribersGained Int             @default(0)
+  sourceClass       DataSourceClass @default(MOCK)
+  publication       Publication     @relation(fields: [publicationId], references: [id], onDelete: Cascade)
 
   @@index([publicationId, capturedAt])
 }
@@ -1016,11 +1104,11 @@ model TrackingLink {
   clicks         Int              @default(0)
   createdAt      DateTime         @default(now())
 
-  brand          Brand            @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  contentItem    ContentItem?     @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
-  publication    Publication?     @relation(fields: [publicationId], references: [id], onDelete: SetNull)
-  clickEvents    ClickEvent[]
-  touches        AttributionTouch[]
+  brand       Brand              @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  contentItem ContentItem?       @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
+  publication Publication?       @relation(fields: [publicationId], references: [id], onDelete: SetNull)
+  clickEvents ClickEvent[]
+  touches     AttributionTouch[]
 
   @@index([brandId])
   @@index([contentItemId])
@@ -1053,29 +1141,29 @@ enum LeadStatus {
 }
 
 model Lead {
-  id                  String     @id @default(cuid())
+  id                  String          @id @default(cuid())
   brandId             String
   name                String
   phone               String?
   email               String?
-  source              String     @default("MANUAL")
-  status              LeadStatus @default(NEW)
+  source              String          @default("MANUAL")
+  status              LeadStatus      @default(NEW)
   visitorId           String?
   firstTouchContentId String?
   lastTouchContentId  String?
   notes               String?
-  metadata            Json       @default("{}")
+  metadata            Json            @default("{}")
   sourceClass         DataSourceClass @default(USER_SUPPLIED)
   recordedById        String?
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
-  brand               Brand      @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  firstTouchContent   ContentItem? @relation("LeadFirstTouch", fields: [firstTouchContentId], references: [id], onDelete: SetNull)
-  lastTouchContent    ContentItem? @relation("LeadLastTouch", fields: [lastTouchContentId], references: [id], onDelete: SetNull)
-  touches             AttributionTouch[]
-  conversions         Conversion[]
-  revenueEvents       RevenueEvent[]
+  brand             Brand              @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  firstTouchContent ContentItem?       @relation("LeadFirstTouch", fields: [firstTouchContentId], references: [id], onDelete: SetNull)
+  lastTouchContent  ContentItem?       @relation("LeadLastTouch", fields: [lastTouchContentId], references: [id], onDelete: SetNull)
+  touches           AttributionTouch[]
+  conversions       Conversion[]
+  revenueEvents     RevenueEvent[]
 
   @@index([brandId, status])
   @@index([brandId, createdAt])
@@ -1094,20 +1182,20 @@ enum TouchType {
 }
 
 model AttributionTouch {
-  id             String     @id @default(cuid())
+  id             String    @id @default(cuid())
   leadId         String
   contentItemId  String?
   publicationId  String?
   trackingLinkId String?
-  channel        String     @default("ORGANIC") // ORGANIC | WHATSAPP | WEBSITE | DIRECT
-  touchType      TouchType  @default(CLICK)
-  occurredAt     DateTime   @default(now())
-  weight         Float      @default(1)
+  channel        String    @default("ORGANIC") // ORGANIC | WHATSAPP | WEBSITE | DIRECT
+  touchType      TouchType @default(CLICK)
+  occurredAt     DateTime  @default(now())
+  weight         Float     @default(1)
 
-  lead           Lead       @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  contentItem    ContentItem? @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
-  publication    Publication? @relation(fields: [publicationId], references: [id], onDelete: SetNull)
-  trackingLink   TrackingLink? @relation(fields: [trackingLinkId], references: [id], onDelete: SetNull)
+  lead         Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contentItem  ContentItem?  @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
+  publication  Publication?  @relation(fields: [publicationId], references: [id], onDelete: SetNull)
+  trackingLink TrackingLink? @relation(fields: [trackingLinkId], references: [id], onDelete: SetNull)
 
   @@index([leadId, occurredAt])
   @@index([contentItemId])
@@ -1116,13 +1204,13 @@ model AttributionTouch {
 }
 
 model Conversion {
-  id            String      @id @default(cuid())
+  id            String          @id @default(cuid())
   brandId       String
   leadId        String
   contentItemId String? // attributed content (per active attribution model)
-  type          String      @default("PURCHASE")
+  type          String          @default("PURCHASE")
   value         Float?
-  currency      String      @default("INR")
+  currency      String          @default("INR")
   /// Generic: what was converted. A salon booking names a service, an order names a dish.
   offeringName  String?
   offeringId    String?
@@ -1133,12 +1221,12 @@ model Conversion {
   sourceClass   DataSourceClass @default(USER_SUPPLIED)
   recordedById  String?
   note          String?
-  occurredAt    DateTime    @default(now())
-  createdAt     DateTime    @default(now())
+  occurredAt    DateTime        @default(now())
+  createdAt     DateTime        @default(now())
 
-  brand         Brand       @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  lead          Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  contentItem   ContentItem? @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
+  brand         Brand          @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  lead          Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contentItem   ContentItem?   @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
   revenueEvents RevenueEvent[]
 
   @@index([brandId, occurredAt])
@@ -1147,31 +1235,31 @@ model Conversion {
 }
 
 model RevenueEvent {
-  id            String      @id @default(cuid())
-  brandId       String
-  leadId        String?
-  conversionId  String?
-  contentItemId String?
-  campaignId    String?
-  source        String      @default("MANUAL") // MANUAL | WEBHOOK | RAZORPAY | SHOPIFY | WOOCOMMERCE
-  externalId    String?
-  amount        Decimal     @db.Decimal(14, 2)
-  currency      String      @default("INR")
-  description   String?
-  attributionModel String   @default("LAST_TOUCH")
-  sourceClass   DataSourceClass @default(USER_SUPPLIED)
+  id                 String             @id @default(cuid())
+  brandId            String
+  leadId             String?
+  conversionId       String?
+  contentItemId      String?
+  campaignId         String?
+  source             String             @default("MANUAL") // MANUAL | WEBHOOK | RAZORPAY | SHOPIFY | WOOCOMMERCE
+  externalId         String?
+  amount             Decimal            @db.Decimal(14, 2)
+  currency           String             @default("INR")
+  description        String?
+  attributionModel   String             @default("LAST_TOUCH")
+  sourceClass        DataSourceClass    @default(USER_SUPPLIED)
   verificationStatus VerificationStatus @default(UNVERIFIED)
-  recordedById  String?
-  note          String?
-  paymentMethod PaymentMethod?
-  paymentReference String?
-  occurredAt    DateTime    @default(now())
-  createdAt     DateTime    @default(now())
+  recordedById       String?
+  note               String?
+  paymentMethod      PaymentMethod?
+  paymentReference   String?
+  occurredAt         DateTime           @default(now())
+  createdAt          DateTime           @default(now())
 
-  brand         Brand       @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  lead          Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  conversion    Conversion? @relation(fields: [conversionId], references: [id], onDelete: SetNull)
-  contentItem   ContentItem? @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
+  brand       Brand        @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  lead        Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  conversion  Conversion?  @relation(fields: [conversionId], references: [id], onDelete: SetNull)
+  contentItem ContentItem? @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
 
   @@unique([brandId, source, externalId])
   @@index([brandId, occurredAt])
@@ -1184,67 +1272,73 @@ model RevenueEvent {
 // =====================================================================
 
 model ContentPerformanceRecord {
-  id                 String   @id @default(cuid())
-  brandId            String
-  contentItemId      String
-  publicationId      String   @unique
-  organizationId     String
-  trendId            String?
-  trendCategory      String?
-  trendFormat        String?
-  trendStatusAtPost  String?
-  trendScoreAtPost   Float?
-  industry           String
+  id                String          @id @default(cuid())
+  brandId           String
+  contentItemId     String
+  publicationId     String          @unique
+  organizationId    String
+  trendId           String?
+  trendCategory     String?
+  trendFormat       String?
+  trendStatusAtPost String?
+  trendScoreAtPost  Float?
+  industry          String
   /// Vertical dimension of the long-term dataset (vertical × city × language × ... ).
-  vertical           String   @default("OTHER")
-  region             String?
-  city               String?
-  language           String
+  vertical          String          @default("OTHER")
+  region            String?
+  city              String?
+  language          String
   /// Audience the creative targeted, for cohort analysis.
-  audience           String?
-  hook               String
-  hookType           String?
-  script             Json     @default("[]")
-  contentFormat      String
-  templateKey        String?
+  audience          String?
+  hook              String
+  hookType          String?
+  script            Json            @default("[]")
+  contentFormat     String
+  templateKey       String?
   /// CTA and offering dimensions — which call to action and which offering was promoted.
-  ctaType            String?
-  offeringName       String?
-  offeringCategory   String?
-  conversionType     String?
-  aiProvider         String?
-  aiModel            String?
-  platform           String
-  publishedAt        DateTime
-  publishHourLocal   Int
-  publishWeekday     Int
-  objective          String
+  ctaType           String?
+  offeringName      String?
+  offeringCategory  String?
+  conversionType    String?
+  aiProvider        String?
+  aiModel           String?
+  platform          String
+  publishedAt       DateTime
+  publishHourLocal  Int
+  publishWeekday    Int
+  objective         String
   /// Where the reach numbers came from. A mock publisher invents views; those must never be
   /// summed into what a real business is told its content achieved (pilot UX §18).
-  sourceClass        DataSourceClass @default(MOCK)
-  views              Int      @default(0)
-  watchTimeSec       Int      @default(0)
-  likes              Int      @default(0)
-  comments           Int      @default(0)
-  shares             Int      @default(0)
-  saves              Int      @default(0)
-  profileVisits      Int      @default(0)
-  linkClicks         Int      @default(0)
-  whatsappClicks     Int      @default(0)
-  leads              Int      @default(0)
-  qualifiedLeads     Int      @default(0)
-  conversions        Int      @default(0)
-  revenue            Float    @default(0)
-  generationCredits  Int      @default(0)
-  generationCostUsd  Float    @default(0)
-  approvalStatus     String?
-  rejectionReason    String?
-  updatedAt          DateTime @updatedAt
-  createdAt          DateTime @default(now())
+  sourceClass       DataSourceClass @default(MOCK)
+  views             Int             @default(0)
+  watchTimeSec      Int             @default(0)
+  likes             Int             @default(0)
+  comments          Int             @default(0)
+  shares            Int             @default(0)
+  saves             Int             @default(0)
+  profileVisits     Int             @default(0)
+  /// Audience growth, the outcome Creator Mode is judged by. Business rows leave these at zero
+  /// rather than having a second table: the row already carries every other reach metric.
+  followersGained   Int             @default(0)
+  subscribersGained Int             @default(0)
+  /// Creator dimension of the long-term dataset, alongside vertical/city/language.
+  contentPillar     String?
+  linkClicks        Int             @default(0)
+  whatsappClicks    Int             @default(0)
+  leads             Int             @default(0)
+  qualifiedLeads    Int             @default(0)
+  conversions       Int             @default(0)
+  revenue           Float           @default(0)
+  generationCredits Int             @default(0)
+  generationCostUsd Float           @default(0)
+  approvalStatus    String?
+  rejectionReason   String?
+  updatedAt         DateTime        @updatedAt
+  createdAt         DateTime        @default(now())
 
-  brand              Brand       @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  contentItem        ContentItem @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
-  publication        Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  brand       Brand       @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  contentItem ContentItem @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
+  publication Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
 
   @@index([brandId, publishedAt])
   @@index([brandId, sourceClass])
@@ -1279,6 +1373,9 @@ enum PlanKey {
   BUSINESS
   GROWTH
   AGENCY
+  CREATOR_FREE
+  CREATOR
+  CREATOR_PRO
 }
 
 enum SubscriptionStatus {
@@ -1289,19 +1386,19 @@ enum SubscriptionStatus {
 }
 
 model Subscription {
-  id                 String             @id @default(cuid())
-  organizationId     String             @unique
-  plan               PlanKey            @default(FREE)
-  status             SubscriptionStatus @default(ACTIVE)
-  provider           String             @default("MOCK") // MOCK | RAZORPAY
-  externalId         String?
-  currentPeriodStart DateTime           @default(now())
-  currentPeriodEnd   DateTime
-  creditsPerPeriod   Int                @default(30)
-  premiumSecondsPerPeriod Int           @default(0)
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  id                      String             @id @default(cuid())
+  organizationId          String             @unique
+  plan                    PlanKey            @default(FREE)
+  status                  SubscriptionStatus @default(ACTIVE)
+  provider                String             @default("MOCK") // MOCK | RAZORPAY
+  externalId              String?
+  currentPeriodStart      DateTime           @default(now())
+  currentPeriodEnd        DateTime
+  creditsPerPeriod        Int                @default(30)
+  premiumSecondsPerPeriod Int                @default(0)
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+  organization            Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
 enum CreditReason {
@@ -1329,15 +1426,15 @@ model CreditLedgerEntry {
 }
 
 model PaymentOrder {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
-  provider       String   @default("MOCK")
-  externalId     String?  @unique
+  provider       String    @default("MOCK")
+  externalId     String?   @unique
   kind           String // PLAN | CREDIT_PACK
   itemKey        String
   amountInr      Int
-  status         String   @default("CREATED") // CREATED | PAID | FAILED
-  createdAt      DateTime @default(now())
+  status         String    @default("CREATED") // CREATED | PAID | FAILED
+  createdAt      DateTime  @default(now())
   paidAt         DateTime?
 }
 
@@ -1371,8 +1468,8 @@ model Job {
   startedAt      DateTime?
   finishedAt     DateTime?
 
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  brand          Brand?        @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  brand        Brand?        @relation(fields: [brandId], references: [id], onDelete: Cascade)
 
   @@index([status, createdAt])
   @@index([type])
@@ -1390,33 +1487,33 @@ enum MessageDirection {
 }
 
 model WhatsAppMessage {
-  id            String           @id @default(cuid())
-  brandId       String
-  direction     MessageDirection
-  fromNumber    String
-  toNumber      String
-  templateName  String?
-  body          String
-  payload       Json             @default("{}")
-  status        String           @default("QUEUED") // QUEUED | SENT | DELIVERED | READ | FAILED | RECEIVED | PROCESSED
-  externalId    String?          @unique
-  relatedIds    String[]         @default([]) // opportunity ids in a digest
-  providerKind  String           @default("MOCK")
-  createdAt     DateTime         @default(now())
-  brand         Brand            @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  id           String           @id @default(cuid())
+  brandId      String
+  direction    MessageDirection
+  fromNumber   String
+  toNumber     String
+  templateName String?
+  body         String
+  payload      Json             @default("{}")
+  status       String           @default("QUEUED") // QUEUED | SENT | DELIVERED | READ | FAILED | RECEIVED | PROCESSED
+  externalId   String?          @unique
+  relatedIds   String[]         @default([]) // opportunity ids in a digest
+  providerKind String           @default("MOCK")
+  createdAt    DateTime         @default(now())
+  brand        Brand            @relation(fields: [brandId], references: [id], onDelete: Cascade)
 
   @@index([brandId, createdAt])
 }
 
 model Integration {
-  id            String   @id @default(cuid())
-  brandId       String
-  type          String // SHOPIFY | WOOCOMMERCE | GBP | WHATSAPP | RAZORPAY | WEBHOOK
-  status        String   @default("ACTIVE")
-  config        Json     @default("{}")
-  secretHash    String? // hashed webhook secret
-  createdAt     DateTime @default(now())
-  brand         Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  id         String   @id @default(cuid())
+  brandId    String
+  type       String // SHOPIFY | WOOCOMMERCE | GBP | WHATSAPP | RAZORPAY | WEBHOOK
+  status     String   @default("ACTIVE")
+  config     Json     @default("{}")
+  secretHash String? // hashed webhook secret
+  createdAt  DateTime @default(now())
+  brand      Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
 
   @@unique([brandId, type])
 }
@@ -1471,23 +1568,23 @@ model PilotCohort {
 }
 
 model PilotMembership {
-  id                 String          @id @default(cuid())
-  cohortId           String
-  brandId            String          @unique
-  joinedAt           DateTime        @default(now())
-  priceInr           Int
+  id                    String           @id @default(cuid())
+  cohortId              String
+  brandId               String           @unique
+  joinedAt              DateTime         @default(now())
+  priceInr              Int
   /// Default support level expected for this salon; per-content actuals live on ContentItem.
-  manualSupportLevel SupportIntensity @default(NO_MANUAL_HELP)
-  onboardingState    OnboardingState @default(NOT_READY)
+  manualSupportLevel    SupportIntensity @default(NO_MANUAL_HELP)
+  onboardingState       OnboardingState  @default(NOT_READY)
   /// Which onboarding steps needed a GrowthOS operator (BRD §15).
-  manualOnboardingSteps String[]     @default([])
-  nextFollowUpAt     DateTime?
-  exitedAt           DateTime?
-  notes              String?
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
-  cohort             PilotCohort     @relation(fields: [cohortId], references: [id], onDelete: Cascade)
-  brand              Brand           @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  manualOnboardingSteps String[]         @default([])
+  nextFollowUpAt        DateTime?
+  exitedAt              DateTime?
+  notes                 String?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  cohort                PilotCohort      @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  brand                 Brand            @relation(fields: [brandId], references: [id], onDelete: Cascade)
 
   @@index([cohortId])
 }

@@ -50,6 +50,16 @@ export async function syncPerformanceRecord(publicationId: string) {
       )?.category ?? null)
     : null;
 
+  // Creator counterpart to offeringName: which pillar this post was made under.
+  const pillarName = item.opportunity?.contentPillarId
+    ? ((
+        await prisma.contentPillar.findUnique({
+          where: { id: item.opportunity.contentPillarId },
+          select: { name: true },
+        })
+      )?.name ?? null)
+    : null;
+
   const [leads, qualified, conversions, revenue] = await Promise.all([
     prisma.lead.count({ where: { brandId: item.brandId, lastTouchContentId: item.id } }),
     prisma.lead.count({
@@ -104,6 +114,11 @@ export async function syncPerformanceRecord(publicationId: string) {
     shares: m?.shares ?? 0,
     saves: m?.saves ?? 0,
     profileVisits: m?.profileVisits ?? 0,
+    // Audience growth. Business rows leave these at zero, which is honest: nothing in Business
+    // Mode measures followers, so a zero here means "not measured", not "none gained".
+    followersGained: m?.followsGained ?? 0,
+    subscribersGained: m?.subscribersGained ?? 0,
+    contentPillar: pillarName,
     linkClicks: m?.linkClicks ?? 0,
     whatsappClicks: m?.whatsappClicks ?? 0,
     leads,
