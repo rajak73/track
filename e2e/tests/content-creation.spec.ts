@@ -12,6 +12,15 @@ test.describe("the content-creation experience", () => {
     await page.locator('a[href*="/studio/"]').first().click();
     await page.waitForURL(/\/studio\/[^/]+$/);
 
+    // What it costs is on screen without opening anything (§7).
+    await expect(page.getByTestId("storyboard-summary")).toBeVisible();
+    await expect(page.getByTestId("storyboard-summary")).toContainText(
+      /premium AI|own footage and templates/i,
+    );
+
+    // The six-segment plan itself is production detail, folded away by default (§6) and one
+    // click from anyone who wants it.
+    await page.getByTestId("storyboard-details").locator("summary").click();
     const storyboard = page.getByTestId("storyboard");
     await expect(storyboard).toBeVisible();
 
@@ -33,6 +42,7 @@ test.describe("the content-creation experience", () => {
     await page.goto(`/app/b/${brandId}/studio`);
     await page.locator('a[href*="/studio/"]').first().click();
     await page.waitForURL(/\/studio\/[^/]+$/);
+    await page.getByTestId("storyboard-details").locator("summary").click();
     // §27. A demo render must never read as customer-produced evidence.
     await expect(page.getByTestId("storyboard")).toContainText(/demo workspace/i);
   });

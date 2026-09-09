@@ -142,8 +142,12 @@ test.describe.serial("multi-vertical", () => {
     await page.goto(`/app/b/${d2cId}/leads`);
     await waitForHeading(page, "Customers");
     await expect(page.getByTestId("record-booking")).toHaveText(/Mark purchased/);
-    // The vertical's own setup entry, never the pilot's.
-    const nav = await page.locator("nav").first().innerText();
-    expect(nav).toMatch(/D2C setup/i);
+    // The vertical's own setup entry, never the pilot's. It lives in Settings now rather than
+    // the daily sidebar, and it is still named by the vertical rather than by the salon.
+    await page.goto(`/app/b/${d2cId}/settings`);
+    await waitForHeading(page, "Settings");
+    const settings = await page.locator("body").innerText();
+    expect(settings).toMatch(/D2C setup/i);
+    expect(settings).not.toMatch(/salon setup/i);
   });
 });
