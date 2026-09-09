@@ -14,16 +14,25 @@ cd "$(dirname "$0")/.."
 FAILED=()
 PASSED=0
 
+# Each spec gets its own artefact directory. Playwright clears its output dir on every run, so
+# with a shared one a failure early in the batch has its screenshot, trace and error context wiped
+# by the specs that follow — which is exactly what happened while chasing an intermittent failure
+# here, leaving nothing to diagnose. Per-spec directories cost nothing and keep the evidence.
 for spec in e2e/tests/*.spec.ts; do
   name=$(basename "$spec" .spec.ts)
   echo ""
   echo "== $name =="
   node scripts/free-e2e-port.mjs >/dev/null 2>&1 || true
-  if npx playwright test "$spec"; then
+  started=$(date +%s)
+  if npx playwright test "$spec" --output="test-results/$name"; then
     PASSED=$((PASSED + 1))
   else
     FAILED+=("$name")
+    echo "   artefacts: test-results/$name (screenshot, trace, error context)"
   fi
+  # Printed for every spec, not only failures: a spec that normally takes 60s and took 200s is
+  # the single most useful signal that the host was contended rather than the product broken.
+  echo "   took $(( $(date +%s) - started ))s"
 done
 
 node scripts/free-e2e-port.mjs >/dev/null 2>&1 || true
