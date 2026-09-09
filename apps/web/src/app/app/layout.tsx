@@ -24,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         name: b.name,
         industry: b.industry,
         vertical: b.vertical,
+        mode: b.mode,
         city: b.city,
         organizationId: b.organizationId,
         completeness: b.brain?.completeness ?? 0,

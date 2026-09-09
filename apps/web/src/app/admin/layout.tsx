@@ -23,6 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         name: b.name,
         industry: b.industry,
         vertical: b.vertical,
+        mode: b.mode,
         city: b.city,
         organizationId: b.organizationId,
         completeness: b.brain?.completeness ?? 0,
