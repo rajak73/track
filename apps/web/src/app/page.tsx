@@ -8,14 +8,11 @@ import { LoopVisual } from "@/components/site/loop-visual";
 import {
   AudienceSplit,
   ClosingCta,
-  Differentiation,
   Faq,
-  Outcomes,
-  ProductLoop,
-  SalonJourney,
+  PricingTeaser,
+  ProductDemo,
   Section,
-  Trust,
-  UseCases,
+  ThreeSteps,
 } from "@/components/site/sections";
 
 export default async function LandingPage() {
@@ -38,19 +35,20 @@ export default async function LandingPage() {
               <h1 className="mt-5 text-pretty text-[2.6rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl">
                 Know what to post.
                 <br />
-                See what it earned.
+                Create it in minutes.
               </h1>
 
+              {/* One sentence. The old one had three clauses and tried to carry the whole
+                  product; the proof of the third clause is the visual beside it (§10). */}
               <p className="text-muted-foreground mt-5 max-w-xl text-pretty text-lg leading-relaxed">
-                GrowthOS tells your business what to post today, creates it from your own photos and
-                services, and traces every enquiry, booking and rupee back to the post that brought
-                it in.
+                GrowthOS decides what your business should post, makes it from your own photos, and
+                shows you what it brought in.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button asChild size="lg">
                   <Link href={signedIn ? "/app" : "/signup"}>
-                    {signedIn ? "Open GrowthOS" : "Get started"} <ArrowRight />
+                    {signedIn ? "Open GrowthOS" : "Start free"} <ArrowRight />
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="outline">
@@ -73,13 +71,10 @@ export default async function LandingPage() {
           </div>
         </Section>
 
+        <ProductDemo />
+        <ThreeSteps />
         <AudienceSplit />
-        <ProductLoop />
-        <Differentiation />
-        <Outcomes />
-        <UseCases />
-        <SalonJourney />
-        <Trust />
+        <PricingTeaser />
         <Faq />
         <ClosingCta signedIn={signedIn} />
       </main>

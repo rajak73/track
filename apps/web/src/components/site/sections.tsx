@@ -16,6 +16,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export function Section({
   children,
@@ -552,6 +553,150 @@ export function AudienceSplit() {
             <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
           </span>
         </Link>
+      </div>
+    </Section>
+  );
+}
+
+/**
+ * The product, in four frames (simplicity pass §11).
+ *
+ * A visitor should see what using GrowthOS is like before reading a word about how it works. This
+ * is the same four steps the app itself walks: an idea arrives, you approve it, a reel comes back,
+ * and the result is traced to it.
+ *
+ * Every number is invented and the strip says so once, plainly. A composition like this is exactly
+ * where a product starts implying customer results it does not have.
+ */
+export function ProductDemo() {
+  const frames = [
+    {
+      eyebrow: "Today",
+      title: "Here's what I'd post today.",
+      body: "“Keratin before & after — ₹3,500, booked on WhatsApp”",
+      chip: "Reel · Hinglish",
+      tone: "plain" as const,
+    },
+    {
+      eyebrow: "You",
+      title: "Create this",
+      body: "One tap. Nothing is made until you say so.",
+      chip: "Approved",
+      tone: "primary" as const,
+    },
+    {
+      eyebrow: "GrowthOS",
+      title: "Your reel is ready",
+      body: "Built from your own photos. Caption and hashtags written.",
+      chip: "Download",
+      tone: "plain" as const,
+    },
+    {
+      eyebrow: "Later",
+      title: "7 enquiries · ₹10,500",
+      body: "Traced back to that post, not guessed.",
+      chip: "3 bookings",
+      tone: "success" as const,
+    },
+  ];
+  return (
+    <Section id="how" className="border-t">
+      <SectionHeading
+        eyebrow="What using it looks like"
+        title="An idea in the morning. A reel by lunch."
+        center
+      />
+      <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {frames.map((f, i) => (
+          <div
+            key={f.title}
+            className={cn(
+              "bg-card relative rounded-2xl border p-5",
+              f.tone === "primary" && "border-primary/40 bg-primary/5",
+              f.tone === "success" &&
+                "border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/20",
+            )}
+          >
+            <div className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+              {f.eyebrow}
+            </div>
+            <p className="mt-2 font-semibold leading-snug">{f.title}</p>
+            <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">{f.body}</p>
+            <span
+              className={cn(
+                "mt-4 inline-flex rounded-full px-2.5 py-1 text-xs font-medium",
+                f.tone === "primary"
+                  ? "bg-primary text-primary-foreground"
+                  : f.tone === "success"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-muted text-muted-foreground",
+              )}
+            >
+              {f.chip}
+            </span>
+            <span className="text-muted-foreground/40 absolute right-4 top-4 text-xs font-semibold tabular-nums">
+              {i + 1}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="text-muted-foreground mt-4 text-center text-xs">
+        Illustrative example. Not a customer result.
+      </p>
+    </Section>
+  );
+}
+
+/** Three steps, because there are three (simplicity pass §9). */
+export function ThreeSteps() {
+  const steps = [
+    {
+      title: "We find what is worth posting",
+      body: "GrowthOS watches what is rising for your kind of business, in your city and your language, and turns it into a handful of ideas each week.",
+    },
+    {
+      title: "You approve, we make it",
+      body: "One tap. The hook, script, format, captions and CTA are written for you, built from your own photos and videos. Edit anything if you want to.",
+    },
+    {
+      title: "You see what it brought in",
+      body: "Post it and GrowthOS traces the enquiries, bookings and rupees back to it — so next week's ideas are based on what actually worked for you.",
+    },
+  ];
+  return (
+    <Section className="border-t">
+      <SectionHeading eyebrow="How it works" title="Three steps, every week" center />
+      <div className="mx-auto mt-10 grid max-w-5xl gap-5 md:grid-cols-3">
+        {steps.map((s, i) => (
+          <div key={s.title}>
+            <div className="border-primary/30 text-primary flex size-9 items-center justify-center rounded-full border text-sm font-semibold tabular-nums">
+              {i + 1}
+            </div>
+            <h3 className="mt-4 text-lg font-semibold tracking-tight">{s.title}</h3>
+            <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{s.body}</p>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/** A short pricing pointer, not a table. The real page still owns the detail. */
+export function PricingTeaser() {
+  return (
+    <Section className="border-t">
+      <div className="mx-auto max-w-2xl text-center">
+        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          Start free. Pay when it is worth paying for.
+        </h2>
+        <p className="text-muted-foreground mt-3 leading-relaxed">
+          Finished content and premium AI video are counted separately, so you always know what a
+          reel will use before it is made. No plan offers unlimited AI video — nobody can honestly
+          promise that.
+        </p>
+        <Button asChild variant="outline" className="mt-6">
+          <Link href="/pricing">See what a plan includes</Link>
+        </Button>
       </div>
     </Section>
   );
