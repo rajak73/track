@@ -78,3 +78,25 @@ Named honestly, with detail in [UX_AUDIT.md](UX_AUDIT.md):
 - The mobile drawer has no focus trap and no Escape handling.
 - Information architecture exposes implementation modules (Blitz, Studio, Competitors, Brand
   Brain) as navigation.
+
+
+## Product modes
+
+The app serves two product modes from one component tree. The rule is that mode is **data**, not a
+condition scattered through JSX.
+
+Four places branch on mode, and that is the complete list:
+
+| Where | Why it must branch |
+|---|---|
+| `app/b/[brandId]/page.tsx` | Home is a different screen, not the business dashboard with tiles hidden |
+| `app/b/[brandId]/analytics/page.tsx` | Performance measures audience, not money |
+| `components/app/shell.tsx` → `navFor(mode)` | A nav table per mode, not conditionals per item |
+| `components/app/storyboard.tsx` | A label map. "Ask them to book" is business language |
+
+Everything else — the editor, the idea cards, the storyboard engine, the player, the export panel,
+generation progress — is one component reading mode-shaped data.
+
+`ShellBrand.mode` must be passed from every layout that renders `AppShell`. Omitting it silently
+renders the business navigation for a creator, which is how a creator workspace ended up showing
+Customers and Revenue links during development; the E2E now asserts their absence.
