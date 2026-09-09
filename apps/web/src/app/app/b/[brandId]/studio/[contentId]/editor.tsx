@@ -181,6 +181,7 @@ export function ContentEditor({
   trackingBase,
   languages,
   demoMode,
+  mode,
 }: {
   brandId: string;
   item: ContentView;
@@ -191,6 +192,8 @@ export function ContentEditor({
   languages: string[];
   /** Generated media in a demo workspace is simulated; the storyboard says so. */
   demoMode?: boolean;
+  /** BUSINESS or CREATOR — decides the storyboard's vocabulary, nothing else. */
+  mode?: string;
 }) {
   const router = useRouter();
   const v = item.currentVersion;
@@ -1011,6 +1014,7 @@ export function ContentEditor({
               scenes={v.script}
               assets={item.assets}
               demo={demoMode}
+              mode={mode}
             />
           ) : null}
 

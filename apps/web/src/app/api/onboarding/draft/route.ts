@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getOrCreateDraft, saveDraft, ONBOARDING_STEPS } from "@growthos/core";
-import { BUSINESS_VERTICALS } from "@growthos/shared";
+import { BUSINESS_VERTICALS, PRODUCT_MODES } from "@growthos/shared";
 import { ok, parseBody, withAuth } from "@/lib/api";
 
 /**
@@ -20,6 +20,7 @@ export const GET = withAuth(async ({ req, user }) =>
 );
 
 const patchSchema = z.object({
+  mode: z.enum(PRODUCT_MODES).optional(),
   vertical: z.enum(BUSINESS_VERTICALS).optional(),
   currentStep: z.enum(ONBOARDING_STEPS).optional(),
   // Loose on purpose: which keys exist is the vertical registry's decision, not this route's.

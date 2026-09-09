@@ -273,7 +273,7 @@ export async function listOpportunities(
   status?: OpportunityStatus | OpportunityStatus[],
 ) {
   await authorizeBrand(userId, brandId, "opportunity:read");
-  return prisma.contentOpportunity.findMany({
+  const rows = await prisma.contentOpportunity.findMany({
     where: {
       brandId,
       ...(status ? { status: Array.isArray(status) ? { in: status } : status } : {}),
@@ -297,6 +297,22 @@ export async function listOpportunities(
     },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
   });
+
+  // Resolve the pillar to its name here rather than in the page, so every surface that lists
+  // ideas gets the same label without each one learning about ContentPillar.
+  const pillarIds = [
+    ...new Set(rows.map((r) => r.contentPillarId).filter((x): x is string => !!x)),
+  ];
+  if (!pillarIds.length) return rows.map((r) => ({ ...r, contentPillarName: null }));
+  const pillars = await prisma.contentPillar.findMany({
+    where: { id: { in: pillarIds } },
+    select: { id: true, name: true },
+  });
+  const byId = new Map(pillars.map((p) => [p.id, p.name]));
+  return rows.map((r) => ({
+    ...r,
+    contentPillarName: r.contentPillarId ? (byId.get(r.contentPillarId) ?? null) : null,
+  }));
 }
 
 export interface DecisionInput {

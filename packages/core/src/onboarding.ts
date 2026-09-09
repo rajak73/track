@@ -1,4 +1,11 @@
 import { prisma } from "@growthos/db";
+import type {
+  ContentPillarKey,
+  CreatorGoal,
+  CreatorNiche,
+  PostingFrequency,
+  ProductMode,
+} from "@growthos/shared";
 import {
   normalizeWhatsappNumber,
   verticalRegistry,
@@ -18,6 +25,34 @@ import {
  */
 
 export const ONBOARDING_STEPS = [
+  "mode",
+  "vertical",
+  "niche",
+  "basics",
+  "location",
+  "offerings",
+  "platforms",
+  "audience",
+  "goals",
+  "pillars",
+  "conversion",
+  "style",
+  "assets",
+  "review",
+] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+/**
+ * The two flows. They share five steps and differ in five, which is the honest ratio: a creator
+ * and a salon owner both have to say who they are talking to, how it should sound and what
+ * footage they have — and only one of them has a price list or a booking number.
+ *
+ * The orders are written out rather than filtered from one list because sequence is part of the
+ * design: a creator is asked for their niche before anything else, because every later question
+ * reads better once we know it.
+ */
+const BUSINESS_STEP_ORDER: OnboardingStep[] = [
+  "mode",
   "vertical",
   "basics",
   "location",
@@ -27,20 +62,50 @@ export const ONBOARDING_STEPS = [
   "style",
   "assets",
   "review",
-] as const;
-export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+];
+
+const CREATOR_STEP_ORDER: OnboardingStep[] = [
+  "mode",
+  "niche",
+  "basics",
+  "platforms",
+  "audience",
+  "goals",
+  "pillars",
+  "style",
+  "assets",
+  "review",
+];
 
 export const STEP_TITLES: Record<OnboardingStep, string> = {
+  mode: "What brings you here?",
   vertical: "What kind of business is this?",
+  niche: "What do you make content about?",
   basics: "About your business",
   location: "Where are you?",
   offerings: "What do you sell?",
+  platforms: "Where do you post?",
   audience: "Who are your customers?",
+  goals: "What are you trying to grow?",
+  pillars: "What do you post about?",
   conversion: "How do customers reach you?",
   style: "How should your content sound?",
   assets: "Photos and videos",
   review: "Ready to go",
 };
+
+/** Titles that read wrong for a creator. Everything not listed here is shared verbatim. */
+const CREATOR_STEP_TITLES: Partial<Record<OnboardingStep, string>> = {
+  basics: "About you",
+  audience: "Who are you making it for?",
+  style: "How should your content sound?",
+  assets: "Your photos and videos",
+  review: "Ready to go",
+};
+
+export function stepTitle(step: OnboardingStep, mode: ProductMode = "BUSINESS"): string {
+  return (mode === "CREATOR" ? CREATOR_STEP_TITLES[step] : undefined) ?? STEP_TITLES[step];
+}
 
 /** Fields the dedicated steps already own, so the generic step does not ask twice. */
 const FIELDS_OWNED_BY_STEPS: Record<string, OnboardingStep> = {
@@ -49,6 +114,7 @@ const FIELDS_OWNED_BY_STEPS: Record<string, OnboardingStep> = {
 };
 
 export interface OnboardingDraftView {
+  mode: ProductMode;
   vertical: BusinessVertical;
   verticalDefinition: VerticalDefinition;
   currentStep: OnboardingStep;
@@ -67,10 +133,14 @@ export interface OnboardingDraftView {
   ready: boolean;
 }
 
-/** A vertical only sees the steps its definition calls for. */
-export function stepsFor(vertical: VerticalDefinition): OnboardingStep[] {
+/** A vertical only sees the steps its definition calls for; a creator sees the creator flow. */
+export function stepsFor(
+  vertical: VerticalDefinition,
+  mode: ProductMode = "BUSINESS",
+): OnboardingStep[] {
+  if (mode === "CREATOR") return [...CREATOR_STEP_ORDER];
   const asksLocation = vertical.onboardingFields.some((f) => f.key === "location");
-  return ONBOARDING_STEPS.filter((s) => (s === "location" ? asksLocation : true));
+  return BUSINESS_STEP_ORDER.filter((s) => (s === "location" ? asksLocation : true));
 }
 
 /**
@@ -144,7 +214,8 @@ export async function getOrCreateDraft(
         where: { userId },
         data: {
           vertical: "SALON",
-          currentStep: "vertical",
+          mode: "BUSINESS",
+          currentStep: "mode",
           completedSteps: [],
           data: {},
           // The organization stays: a second business belongs to the same account.
@@ -162,6 +233,7 @@ export async function getDraft(userId: string): Promise<OnboardingDraftView | nu
 }
 
 export interface SaveDraftInput {
+  mode?: ProductMode;
   vertical?: BusinessVertical;
   currentStep?: OnboardingStep;
   /** Merged into what is already stored, so a step only sends its own fields. */
@@ -189,9 +261,11 @@ export async function saveDraft(
   const row = await prisma.onboardingDraft.update({
     where: { userId },
     data: {
+      mode: input.mode ?? existing.mode,
       vertical: input.vertical ?? existing.vertical,
       currentStep: input.currentStep ?? existing.currentStep,
-      completedSteps: [...completed],
+      // Switching mode invalidates the steps already finished — they belong to the other flow.
+      completedSteps: input.mode && input.mode !== existing.mode ? ["mode"] : [...completed],
       data,
     },
   });
@@ -233,6 +307,41 @@ export function serializeOfferings(list: DraftOffering[]): string {
   return JSON.stringify(list.filter((o) => o.name.trim()));
 }
 
+/** One content pillar, as held in the draft before any ContentPillar row exists. */
+export interface DraftPillar {
+  key?: string;
+  name: string;
+  description?: string;
+}
+
+export const DRAFT_PILLARS_KEY = "__pillars";
+
+export function pillarsFromDraft(data: Record<string, string>): DraftPillar[] {
+  const raw = data[DRAFT_PILLARS_KEY];
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((p): p is DraftPillar => typeof (p as DraftPillar)?.name === "string")
+      .filter((p) => p.name.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
+export function serializePillars(list: DraftPillar[]): string {
+  return JSON.stringify(list.filter((p) => p.name.trim()));
+}
+
+/** Multi-select answers are stored as one comma-separated string, like every other draft field. */
+export function listFromDraft(data: Record<string, string>, key: string): string[] {
+  return (data[key] ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
 /** Where a returning owner should land: the first step they have not finished. */
 export function resumeStep(view: OnboardingDraftView): OnboardingStep {
   const done = new Set(view.completedSteps);
@@ -249,8 +358,21 @@ export function missingForReadiness(
   vertical: VerticalDefinition,
   data: Record<string, string>,
   offeringCount: number,
+  mode: ProductMode = "BUSINESS",
 ): string[] {
   const missing: string[] = [];
+
+  // A creator is not asked for a price list or a booking number, so running them through the
+  // vertical's required fields would block readiness on questions never put to them.
+  if (mode === "CREATOR") {
+    if (!data.name?.trim()) missing.push("Your creator name");
+    if (!data.niche?.trim()) missing.push("Your niche");
+    if (!(data.platforms ?? "").trim()) missing.push("Where you post");
+    if (!(data.goals ?? "").trim()) missing.push("What you are trying to grow");
+    if (pillarsFromDraft(data).length < 2) missing.push("At least two content pillars");
+    return missing;
+  }
+
   if (!data.name?.trim()) missing.push("Your business name");
 
   for (const field of vertical.onboardingFields) {
@@ -266,6 +388,7 @@ export function missingForReadiness(
 }
 
 function toView(row: {
+  mode: ProductMode;
   vertical: string;
   currentStep: string;
   completedSteps: string[];
@@ -277,11 +400,12 @@ function toView(row: {
 }): OnboardingDraftView {
   const definition = verticalRegistry.get(row.vertical);
   const data = (row.data ?? {}) as Record<string, string>;
-  const steps = stepsFor(definition);
+  const steps = stepsFor(definition, row.mode);
   // Offerings live in their own table once a brand exists; before that the draft holds the list.
   const offeringCount = offeringsFromDraft(data).length || Number(data.__offeringCount ?? 0);
-  const missing = missingForReadiness(definition, data, offeringCount);
+  const missing = missingForReadiness(definition, data, offeringCount, row.mode);
   return {
+    mode: row.mode,
     vertical: definition.key,
     verticalDefinition: definition,
     currentStep: (steps.includes(row.currentStep as OnboardingStep)
@@ -330,8 +454,15 @@ export async function completeOnboarding(
   const draft = await getOrCreateDraft(userId);
   const d = draft.data;
   const vertical = draft.verticalDefinition;
+  const isCreator = draft.mode === "CREATOR";
   const name = (d.name ?? "").trim();
-  if (!name) throw new Error("Add your business name before finishing.");
+  if (!name) {
+    throw new Error(
+      isCreator
+        ? "Add your creator name before finishing."
+        : "Add your business name before finishing.",
+    );
+  }
 
   // Reuse whatever this draft already made, so a retry never duplicates.
   let organizationId = draft.organizationId;
@@ -359,8 +490,11 @@ export async function completeOnboarding(
       userId,
       organizationId,
       name,
-      industry: vertical.industryKeys[0] ?? "other",
-      vertical: draft.vertical,
+      mode: draft.mode,
+      // A creator has no vertical — nothing is sold, so no offering vocabulary applies. OTHER is
+      // the registry's own answer for "this pack does not describe you", which is exactly right.
+      industry: isCreator ? "other" : (vertical.industryKeys[0] ?? "other"),
+      vertical: isCreator ? "OTHER" : draft.vertical,
       city: d.city || undefined,
       website: d.website ? normalizeUrlValue(d.website) : undefined,
       instagramHandle: d.instagramHandle || undefined,
@@ -374,17 +508,47 @@ export async function completeOnboarding(
     });
   }
 
-  // The client sends what it currently has on screen; the draft is the fallback, so finishing
-  // setup in a session that never re-opened the offerings step still saves what she typed.
-  const offeringList = (offerings.length ? offerings : offeringsFromDraft(d)).filter((o) =>
-    o.name.trim(),
-  );
-  if (offeringList.length) await setOfferings(userId, brandId, offeringList);
+  if (isCreator) {
+    const { upsertCreatorProfile, setContentPillars } = await import("./creator-profile");
+    const platforms = listFromDraft(d, "platforms");
+    await upsertCreatorProfile(brandId, {
+      displayName: name,
+      handle: d.handle ?? "",
+      niche: (d.niche || "OTHER") as CreatorNiche,
+      subNiche: d.subNiche ?? "",
+      primaryPlatform: platforms[0] ?? "INSTAGRAM",
+      secondaryPlatforms: platforms.slice(1),
+      audienceDescription: d.audience ?? "",
+      goals: listFromDraft(d, "goals") as CreatorGoal[],
+      postingFrequency: (d.postingFrequency || "TWICE_A_WEEK") as PostingFrequency,
+      preferredCta: d.preferredCta || "FOLLOW",
+      contentStyle: d.contentStyle ?? d.brandTone ?? "",
+    });
+    const pillars = pillarsFromDraft(d);
+    if (pillars.length) {
+      await setContentPillars(
+        brandId,
+        pillars.map((pi, i) => ({
+          key: (pi.key ?? "CUSTOM") as ContentPillarKey,
+          name: pi.name,
+          description: pi.description ?? "",
+          priority: pillars.length - i,
+        })),
+      );
+    }
+  } else {
+    // The client sends what it currently has on screen; the draft is the fallback, so finishing
+    // setup in a session that never re-opened the offerings step still saves what she typed.
+    const offeringList = (offerings.length ? offerings : offeringsFromDraft(d)).filter((o) =>
+      o.name.trim(),
+    );
+    if (offeringList.length) await setOfferings(userId, brandId, offeringList);
+  }
 
   // The vertical's own answers — booking number, store URL, cuisine — live on the brain, which is
   // what resolveDestinations() reads to work out where a tracked CTA should land.
   const verticalFields: Record<string, string> = {};
-  for (const field of vertical.onboardingFields) {
+  for (const field of isCreator ? [] : vertical.onboardingFields) {
     if (field.key === "offerings") continue;
     const raw = d[field.key];
     if (!raw?.trim()) continue;
@@ -424,7 +588,7 @@ export async function completeOnboarding(
   }
 
   const offeringCount = await prisma.offering.count({ where: { brandId } });
-  const missing = missingForReadiness(vertical, d, offeringCount);
+  const missing = missingForReadiness(vertical, d, offeringCount, draft.mode);
 
   await prisma.onboardingDraft.update({
     where: { userId },

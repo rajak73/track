@@ -46,6 +46,8 @@ import { Hint } from "@/components/ui/tooltip";
 
 export interface ShellBrand {
   vertical?: string;
+  /** BUSINESS or CREATOR. Decides which modules this workspace shows at all. */
+  mode?: string;
   id: string;
   name: string;
   industry: string;
@@ -71,7 +73,9 @@ export interface ShellOrg {
  *
  * The routes are unchanged — only the labels and the order they are presented in.
  */
-const BRAND_NAV: { group: string; items: { href: string; label: string; icon: LucideIcon }[] }[] = [
+type NavSection = { group: string; items: { href: string; label: string; icon: LucideIcon }[] };
+
+const BRAND_NAV: NavSection[] = [
   {
     group: "Every day",
     items: [
@@ -105,6 +109,45 @@ const BRAND_NAV: { group: string; items: { href: string; label: string; icon: Lu
     ],
   },
 ];
+
+/**
+ * Creator navigation (§36).
+ *
+ * Not the business list with items hidden: a creator has no customers, no revenue and nothing to
+ * price, so those modules are absent rather than empty. Shared routes keep their paths — Ideas is
+ * still /opportunities — because the pages behind them are the same pages, reading a different
+ * mode. That is the whole point of one engine with two modes.
+ */
+const CREATOR_NAV: NavSection[] = [
+  {
+    group: "Every day",
+    items: [
+      { href: "", label: "Home", icon: LayoutDashboard },
+      { href: "/opportunities", label: "Ideas", icon: Sparkles },
+      { href: "/studio", label: "Content", icon: Wand2 },
+      { href: "/calendar", label: "Schedule", icon: CalendarDays },
+    ],
+  },
+  {
+    group: "Your audience",
+    items: [{ href: "/analytics", label: "Performance", icon: BarChart3 }],
+  },
+  {
+    group: "Your channel",
+    items: [
+      { href: "/creator", label: "Creator profile", icon: Brain },
+      { href: "/integrations", label: "Connections", icon: Plug },
+    ],
+  },
+  {
+    group: "Explore",
+    items: [{ href: "/trends", label: "What's trending", icon: Flame }],
+  },
+];
+
+function navFor(mode: string | undefined): NavSection[] {
+  return mode === "CREATOR" ? CREATOR_NAV : BRAND_NAV;
+}
 
 const ORG_NAV = [
   { href: "/app/brands", label: "Brands", icon: Building2 },
@@ -157,7 +200,7 @@ export function AppShell({
   const nav = (
     <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-4 text-sm">
       {activeBrand && base
-        ? BRAND_NAV.map((section) => (
+        ? navFor(activeBrand.mode).map((section) => (
             <div key={section.group}>
               <div className="text-muted-foreground mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider">
                 {section.group}

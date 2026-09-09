@@ -26,12 +26,15 @@ describe("onboarding survives leaving and coming back", () => {
   it("starts a draft the first time and returns the same one after", async () => {
     const first = await getOrCreateDraft(f.ownerId);
     const second = await getOrCreateDraft(f.ownerId);
-    expect(first.currentStep).toBe("vertical");
+    // The first question is which product they are here for; everything after depends on it.
+    expect(first.currentStep).toBe("mode");
+    expect(first.mode).toBe("BUSINESS");
     expect(second.updatedAt).toBeTruthy();
     expect(await prisma.onboardingDraft.count({ where: { userId: f.ownerId } })).toBe(1);
   });
 
   it("keeps what she typed, merging rather than replacing", async () => {
+    await saveDraft(f.ownerId, { mode: "BUSINESS", completeStep: "mode" });
     await saveDraft(f.ownerId, {
       vertical: "SALON",
       data: { name: "Aura Lounge" },
@@ -49,7 +52,7 @@ describe("onboarding survives leaving and coming back", () => {
 
   it("resumes at the first unfinished step, not at the beginning", async () => {
     const draft = await getDraft(f.ownerId);
-    // vertical and basics are done, and a salon is asked for its locality.
+    // mode, vertical and basics are done, and a salon is asked for its locality.
     expect(resumeStep(draft!)).toBe("location");
   });
 
@@ -121,7 +124,7 @@ describe("adding a second business", () => {
     const fresh = await getOrCreateDraft(user.id, { startFresh: true });
     expect(fresh.data.name).toBeUndefined();
     expect(fresh.completedSteps).toEqual([]);
-    expect(fresh.currentStep).toBe("vertical");
+    expect(fresh.currentStep).toBe("mode");
     expect(fresh.brandId).toBeNull();
     // The account it belongs to survives: a second business is not a second account.
     expect(fresh.organizationId).toBe(f.orgId);

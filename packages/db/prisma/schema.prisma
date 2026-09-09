@@ -310,7 +310,7 @@ model OnboardingDraft {
   /// decides which questions the wizard asks at all, not merely how they are worded.
   mode           ProductMode @default(BUSINESS)
   /// The step they were last on, so a return resumes rather than restarts.
-  currentStep    String      @default("vertical")
+  currentStep    String      @default("mode")
   /// Steps they have finished, for progress and for deciding where to resume.
   completedSteps String[]    @default([])
   /// Everything typed so far, keyed by field. Deliberately loose: the vertical registry decides

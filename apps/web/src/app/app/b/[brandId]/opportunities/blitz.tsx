@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { CONTENT_DESTINATION_COPY, type ContentDestination } from "@growthos/shared";
 import {
   Dialog,
   DialogContent,
@@ -41,6 +42,9 @@ export interface Opp {
   language: string;
   cta: string;
   objective: string;
+  /** Creator Mode: which recurring theme this idea belongs to, and where it is meant to go. */
+  contentPillarName?: string | null;
+  destination?: string | null;
   confidence: number;
   commercialRelevance: number;
   estimatedCredits: number;
@@ -279,6 +283,17 @@ export function Blitz({
                   <Badge>{labelize(current.format)}</Badge>
                   <Badge variant="outline">{labelize(current.language)}</Badge>
                   <Badge variant="outline">{current.objective}</Badge>
+                  {current.contentPillarName ? (
+                    <Badge variant="outline" data-testid="idea-pillar">
+                      {current.contentPillarName}
+                    </Badge>
+                  ) : null}
+                  {current.destination ? (
+                    <Badge variant="outline" data-testid="idea-destination">
+                      {CONTENT_DESTINATION_COPY[current.destination as ContentDestination]?.label ??
+                        labelize(current.destination)}
+                    </Badge>
+                  ) : null}
                   {current.trend ? <StatusBadge status={current.trend.trendStatus} /> : null}
                   <span className="text-muted-foreground ml-auto flex items-center gap-1 text-xs">
                     <Coins className="size-3.5 text-amber-500" /> ~{current.estimatedCredits}{" "}

@@ -13,6 +13,7 @@ export * from "./conversions";
 export * from "./salon-profile";
 export * from "./creator-profile";
 export * from "./creator-performance";
+export * from "./creator-home";
 export * from "./entitlements";
 export * from "./opportunity-mode";
 export * from "./pilot-kpi";

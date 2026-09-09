@@ -1,3 +1,4 @@
+import type { ProductMode } from "@growthos/shared";
 import { prisma, type Prisma } from "@growthos/db";
 import { brandExtractOutput } from "@growthos/ai";
 import { getBrandSourceAdapter, type BrandSourceResult } from "@growthos/integrations";
@@ -51,6 +52,8 @@ export async function createBrand(input: {
   industry: string;
   /** Explicit vertical; derived from `industry` via the registry when omitted. */
   vertical?: BusinessVertical;
+  /** BUSINESS or CREATOR. Omitted means BUSINESS, which is what every existing caller means. */
+  mode?: ProductMode;
   website?: string;
   instagramHandle?: string;
   description?: string;
@@ -93,6 +96,7 @@ export async function createBrand(input: {
       slug,
       industry: input.industry,
       vertical: input.vertical ?? verticalRegistry.fromIndustry(input.industry).key,
+      mode: input.mode ?? "BUSINESS",
       city: input.city,
       region: regionForCity(input.city),
       website: input.website || null,

@@ -46,7 +46,13 @@ const SOURCE_LABEL: Record<string, { label: string; kind: "yours" | "ai" | "made
   BROLL: { label: "Stock footage", kind: "made" },
 };
 
-/** What each part of a reel is for, in her words rather than ours. */
+/**
+ * What each part of a reel is for, in the viewer's words rather than ours.
+ *
+ * One storyboard engine, two vocabularies. A creator has nothing to book and no service to
+ * demonstrate, so "Ask them to book" would be business language leaking onto a creator screen —
+ * the exact thing §47 exists to prevent.
+ */
 const ROLE_LABEL: Record<string, string> = {
   HOOK: "Hook",
   PROBLEM: "Set-up",
@@ -54,6 +60,15 @@ const ROLE_LABEL: Record<string, string> = {
   PROOF: "Proof",
   BENEFITS: "Why it matters",
   CTA: "Ask them to book",
+};
+
+const CREATOR_ROLE_LABEL: Record<string, string> = {
+  HOOK: "Hook",
+  PROBLEM: "Set-up",
+  DEMO: "Main value",
+  PROOF: "Proof / demo",
+  BENEFITS: "Payoff",
+  CTA: "Ask them to follow",
 };
 
 function sourceOf(source: string) {
@@ -108,6 +123,7 @@ export function Storyboard({
   scenes = [],
   assets = [],
   demo,
+  mode,
   className,
 }: {
   segments: StoryboardSegment[];
@@ -117,9 +133,12 @@ export function Storyboard({
   assets?: StoryboardAsset[];
   /** Generated media in this workspace is simulated; say so rather than implying a real render. */
   demo?: boolean;
+  /** BUSINESS or CREATOR. Only the segment names differ; the plan itself is identical. */
+  mode?: string;
   className?: string;
 }) {
   if (!segments.length) return null;
+  const roleLabel = mode === "CREATOR" ? CREATOR_ROLE_LABEL : ROLE_LABEL;
 
   const ownFootage = segments
     .filter((s) => sourceOf(s.source).kind === "yours")
@@ -188,7 +207,7 @@ export function Storyboard({
                   <span className="text-muted-foreground text-xs font-medium tabular-nums">
                     {Math.round(start)}–{Math.round(end)}s
                   </span>
-                  <span className="text-sm font-semibold">{ROLE_LABEL[seg.role] ?? seg.role}</span>
+                  <span className="text-sm font-semibold">{roleLabel[seg.role] ?? seg.role}</span>
                   <SourceBadge source={seg.source} />
                   {seg.premiumSeconds > 0 ? (
                     <span className="text-primary bg-primary/10 rounded px-1.5 py-0.5 text-[11px] font-semibold">

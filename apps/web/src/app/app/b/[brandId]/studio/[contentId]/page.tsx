@@ -36,6 +36,7 @@ export default async function ContentPage({
       trackingBase={trackingUrl("")}
       languages={ctx.brand.brain?.languages ?? ["en"]}
       demoMode={isDemoMode()}
+      mode={ctx.brand.mode}
     />
   );
 }
