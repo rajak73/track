@@ -12,6 +12,7 @@ export * from "./errors";
 export * from "./provenance";
 export * from "./reel-architecture";
 export * from "./salon";
+export * from "./creator";
 export * from "./env-guards";
 export * from "./config";
 export * from "./observability";

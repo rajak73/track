@@ -20,6 +20,7 @@ import {
   type ContentFormat,
 } from "@growthos/shared";
 import { getRouter, getStorage, tenantMediaKey } from "../context";
+import { assertFinishedContent } from "../entitlements";
 import {
   assertCredits,
   assertPremiumSeconds,
@@ -362,6 +363,9 @@ export async function generateFinal(contentItemId: string, opts: { userId?: stri
   const plannedSeconds = Number(storedPlan?.premiumSeconds ?? version.premiumSeconds ?? 0);
   const premiumSeconds = Number.isFinite(plannedSeconds) ? Math.max(0, plannedSeconds) : 0;
   if (premiumSeconds > 0) await assertPremiumSeconds(style.organizationId, premiumSeconds);
+  // The second meter (§26): finished pieces, counted separately from the premium seconds inside
+  // them. A no-op on every Business plan, which does not meter finished content at all.
+  await assertFinishedContent(style.organizationId);
   // Reserved, not yet spent. Premium seconds are only genuinely consumed if a premium provider
   // actually produces footage; on a fallback the reservation is released below rather than
   // billed for a slideshow the owner could have had for the base price (§52).

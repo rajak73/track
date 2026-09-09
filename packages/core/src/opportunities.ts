@@ -1,3 +1,5 @@
+import { modeContext } from "./opportunity-mode";
+import { remainingIdeaAllowance } from "./entitlements";
 import { prisma, type OpportunityStatus, type Prisma, type RejectionReason } from "@growthos/db";
 import { opportunityOutput } from "@growthos/ai";
 import {
@@ -111,6 +113,10 @@ export async function generateOpportunities(
     ...new Set(brand.assets.map((a) => a.assetType).filter((t): t is string => Boolean(t))),
   ] as AssetType[];
   const vertical = verticalRegistry.get(brand.vertical);
+  // Everything mode-specific is resolved once, here, into plain data. Downstream code reads
+  // fields off `mode` rather than branching on the enum, which is what keeps a second product
+  // from turning every function below into a fork.
+  const mode = await modeContext(brand.id, brand.mode);
   const languages = brain.languages.length ? brain.languages : ["en"];
   const ranked = candidates
     .filter((c) => opts.trendIds?.length || !rejectedTrendIds.has(c.trendId))
@@ -149,8 +155,12 @@ export async function generateOpportunities(
     .sort((a, b) => b.score.score - a.score.score)
     .slice(0, opts.limit ?? OPPORTUNITY_LIMITS.perRunPerBrand);
 
+  // Metered plans get the ideas they have left, not an error telling them to ask for fewer.
+  const allowance = await remainingIdeaAllowance(brand.organizationId);
+  const batch = allowance === null ? ranked : ranked.slice(0, allowance);
+
   const created = [];
-  for (const r of ranked) {
+  for (const [index, r] of batch.entries()) {
     const llm = await getRouter().runLLM({
       task: "opportunity_generate",
       input: {
@@ -168,8 +178,7 @@ export async function generateOpportunities(
         format: r.routing.format,
         performanceHints: [r.score.explanation],
       },
-      system:
-        "You are a growth strategist for Indian SMBs. Turn a trend into ONE concrete content opportunity for the brand. Respond in JSON: title, hook (in the requested language; Hinglish must read naturally, never literal translation), concept (3-5 sentences), reason (why now, cite trend status/region), cta, targetAudience.",
+      system: mode.systemPrompt,
       prompt: JSON.stringify({
         brand: {
           name: brain.brandName,
@@ -212,7 +221,9 @@ export async function generateOpportunities(
         confidence: r.score.confidence,
         commercialRelevance: Math.round(r.c.commercialFit) / 100,
         estimatedCredits: r.routing.estimatedCredits,
-        ctaType: vertical.ctas[0] ?? null,
+        ctaType: mode.isCreator ? null : (vertical.ctas[0] ?? null),
+        contentPillarId: mode.pillarFor(index),
+        destination: mode.destinationFor(index),
         scoreBreakdown: {
           recommendation: r.score.breakdown,
           recommendationScore: r.score.score,
@@ -241,7 +252,14 @@ export async function generateOpportunities(
           premiumSeconds: r.routing.premiumSeconds,
           usesBrandHistory: r.score.usesBrandHistory,
         },
-        explanation: r.score.explanation,
+        explanation: mode.explain(r.score.explanation, {
+          pillarId: mode.pillarFor(index),
+          usesOwnFootage: r.routing.reelPlan
+            ? r.routing.reelPlan.segments.some((seg) => seg.chosenSource === "BRAND_VIDEO")
+            : false,
+          trendStatus: r.c.trend.trendStatus,
+          usesBrandHistory: r.score.usesBrandHistory,
+        }),
       },
     });
     created.push(opp);

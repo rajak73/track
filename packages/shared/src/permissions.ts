@@ -13,6 +13,8 @@ export const PERMISSIONS = [
   "brand:update",
   "brand:delete",
   "offering:manage",
+  "pillar:manage",
+  "performance:record",
   "trend:read",
   "trend:submit",
   "competitor:manage",
@@ -60,6 +62,12 @@ const EDITOR: Permission[] = [
   // history. Three permissions that can only ever be granted and revoked together are ceremony,
   // not least privilege. Reads already have a narrow home in `brand:read`, which VIEWER holds.
   "offering:manage",
+  // Creator Mode's two additions, and the only two it needs. Content pillars are the creator
+  // counterpart to the offerings catalogue, and recording how a post actually performed is the
+  // creator counterpart to recording revenue — both are an editor's ordinary work, and both are
+  // already covered for reads by brand:read and analytics:read.
+  "pillar:manage",
+  "performance:record",
   "trend:submit",
   "competitor:manage",
   "content:create",
