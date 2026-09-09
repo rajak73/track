@@ -4,6 +4,7 @@ import { PLANS, randomCode, SALON_SERVICE_TEMPLATES, type RejectionReason } from
 import { hashPassword } from "../auth";
 import { createOrganization, addMember } from "../tenancy";
 import { createBrand, updateBrandBrain } from "../brand-brain";
+import { seedCreatorDemo } from "./creator-demo";
 import { connectSocialAccount } from "../social-accounts";
 import { addCompetitor } from "../competitors";
 import { ingestTrends, scoreTrendsForBrand } from "../trends/service";
@@ -639,6 +640,15 @@ export async function seedDemo(opts: { email?: string; password?: string } = {})
       });
     }
   }
+
+  // The creator demo workspace, in the same organization so one demo login sees both products.
+  log("seeding the creator workspace");
+  const creator = await seedCreatorDemo({
+    ownerId: owner.id,
+    editorId: editor.id,
+    organizationId: org.id,
+  });
+  log(`creator: ${creator.opportunities} ideas, ${creator.published} published`);
 
   await prisma.featureFlag.createMany({
     data: [
