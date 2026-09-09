@@ -1004,18 +1004,40 @@ export function ContentEditor({
             fellBackToTemplate={item.provenance?.premiumFallback ?? false}
           />
 
-          {/* §25/§2. She approved the idea on the strength of this plan; it follows the reel into
-              the editor as a storyboard rather than being left behind on the ideas screen. */}
+          {/* The plan she approved follows the reel into the editor — but folded away by
+              default (§6). Six segments named HOOK, PROBLEM, DEMO, PROOF, BENEFITS, CTA is
+              video-production vocabulary, and it was the first thing on screen after "your reel
+              is being made". Anyone who wants it is one click away; nobody has to learn it to
+              use the product. */}
           {v?.reelPlan?.segments?.length ? (
-            <Storyboard
-              segments={v.reelPlan.segments}
-              totalDurationSec={v.reelPlan.totalDurationSec}
-              premiumSeconds={v.reelPlan.premiumSeconds}
-              scenes={v.script}
-              assets={item.assets}
-              demo={demoMode}
-              mode={mode}
-            />
+            <details className="rounded-xl border p-4" data-testid="storyboard-details">
+              <summary className="cursor-pointer list-none text-sm font-medium">
+                <span className="text-primary hover:underline">See how this reel is built</span>
+                {/* The production detail folds away; the spend does not (§7). What this costs her
+                    is the one thing on this panel she is being asked to agree to, so it stays on
+                    screen whether or not she opens anything. */}
+                <span
+                  className="text-muted-foreground ml-2 text-xs font-normal"
+                  data-testid="storyboard-summary"
+                >
+                  {Math.round(v.reelPlan.totalDurationSec)}s ·{" "}
+                  {v.reelPlan.premiumSeconds > 0
+                    ? `uses ${v.reelPlan.premiumSeconds}s of your premium AI allowance`
+                    : "no premium AI — built from your own footage and templates"}
+                </span>
+              </summary>
+              <div className="mt-4">
+                <Storyboard
+                  segments={v.reelPlan.segments}
+                  totalDurationSec={v.reelPlan.totalDurationSec}
+                  premiumSeconds={v.reelPlan.premiumSeconds}
+                  scenes={v.script}
+                  assets={item.assets}
+                  demo={demoMode}
+                  mode={mode}
+                />
+              </div>
+            </details>
           ) : null}
 
           {/* §20. The render truthfully falls back when no premium provider answers; saying so is
