@@ -31,29 +31,29 @@ export default async function LandingPage() {
             <div>
               <div className="text-muted-foreground bg-card inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
-                Taking our first salons now
+                New: remix trends into a full content calendar
               </div>
 
               <h1 className="mt-5 text-pretty text-[2.6rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl">
-                Know what to post.
+                Turn trends into posts.
                 <br />
-                See what it earned.
+                Schedule the whole week.
               </h1>
 
               <p className="text-muted-foreground mt-5 max-w-xl text-pretty text-lg leading-relaxed">
-                GrowthOS tells your business what to post today, creates it from your own photos and
-                services, and traces every enquiry, booking and rupee back to the post that brought
-                it in.
+                GrowthOS learns your product, finds proven short-form formats, creates brand-safe
+                reels and captions, fills your calendar, and traces enquiries, bookings and revenue
+                back to the content that drove them.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button asChild size="lg">
                   <Link href={signedIn ? "/app" : "/signup"}>
-                    {signedIn ? "Open GrowthOS" : "Get started"} <ArrowRight />
+                    {signedIn ? "Open GrowthOS" : "Get content for free"} <ArrowRight />
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="outline">
-                  <Link href="/how-it-works">See how it works</Link>
+                  <Link href="/how-it-works">See the workflow</Link>
                 </Button>
               </div>
 
