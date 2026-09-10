@@ -16,9 +16,9 @@ export function Chatbot({
   orgs,
   brands,
 }: {
-  user: any;
-  orgs: any[];
-  brands: any[];
+  user: { name?: string | null; email?: string | null; image?: string | null };
+  orgs: { id: string; name: string }[];
+  brands: { id: string; name: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -56,7 +56,7 @@ export function Chatbot({
 
       const data = await res.json();
       setMessages((prev) => [...prev, { role: "assistant", content: data.message }]);
-    } catch (err) {
+    } catch (_err) {
       setMessages((prev) => [...prev, { role: "assistant", content: "Sorry, I encountered an error answering your question." }]);
     } finally {
       setLoading(false);

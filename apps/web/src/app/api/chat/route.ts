@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getRouter } from "@growthos/core/context";
+import { getRouter } from "@growthos/core";
 import { z } from "zod";
 
 export async function POST(req: Request) {
@@ -16,8 +16,8 @@ export async function POST(req: Request) {
     const systemPrompt = `You are a helpful assistant for GrowthOS. You have access to the following context about the user:
 User Name: ${context?.user?.name || "Unknown"}
 Email: ${context?.user?.email || "Unknown"}
-Organizations: ${JSON.stringify(context?.orgs?.map((o: any) => o.name) || [])}
-Brands: ${JSON.stringify(context?.brands?.map((b: any) => b.name) || [])}
+Organizations: ${JSON.stringify(context?.orgs?.map((o: { name: string }) => o.name) || [])}
+Brands: ${JSON.stringify(context?.brands?.map((b: { name: string }) => b.name) || [])}
 
 Answer the user's questions concisely and contextually based on this information.
 Important: Always reply with a valid JSON object matching this schema: { "message": "your response" }.`;
@@ -35,12 +35,12 @@ Important: Always reply with a valid JSON object matching this schema: { "messag
       prompt: message,
       schema: z.object({ message: z.string() }),
       tier: "fast",
-      ctx: usageCtx as any,
+      ctx: usageCtx as unknown as import("@growthos/ai").UsageContext,
     });
 
     return NextResponse.json({ message: res.data.message });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Chat API error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Unknown error" }, { status: 500 });
   }
 }
