@@ -17,6 +17,14 @@ import {
   Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 type StudioMode = "images" | "videos";
@@ -31,15 +39,25 @@ interface Generation {
   createdAt: string;
 }
 
-const IMAGE_MODEL = "Seedream 4.5";
-const VIDEO_MODEL = "Kling 3.0 Standard";
+const IMAGE_MODELS = ["Seedream 4.5", "Midjourney v6", "DALL-E 3", "Stable Diffusion XL"];
+const VIDEO_MODELS = ["Kling 3.0 Standard", "Runway Gen-3 Alpha", "Luma Dream Machine", "Pika 1.0"];
+
+const IMAGE_ASPECTS = ["9:16", "16:9", "1:1", "4:3", "3:4"];
+const VIDEO_ASPECTS = ["16:9", "9:16", "1:1"];
 
 export function AiStudioWorkspace() {
   const [mode, setMode] = useState<StudioMode>("images");
   const [videoMode, setVideoMode] = useState<VideoMode>("video");
   const [prompt, setPrompt] = useState("");
+  const [imageModel, setImageModel] = useState(IMAGE_MODELS[0]);
+  const [videoModel, setVideoModel] = useState(VIDEO_MODELS[0]);
+  const [imageAspect, setImageAspect] = useState(IMAGE_ASPECTS[0]);
+  const [videoAspect, setVideoAspect] = useState(VIDEO_ASPECTS[0]);
   const [generations, setGenerations] = useState<Generation[]>([]);
-  const activeModel = mode === "images" ? IMAGE_MODEL : VIDEO_MODEL;
+  const activeModel = mode === "images" ? imageModel : videoModel;
+  const activeModelsList = mode === "images" ? IMAGE_MODELS : VIDEO_MODELS;
+  const activeAspect = mode === "images" ? imageAspect : videoAspect;
+  const activeAspectsList = mode === "images" ? IMAGE_ASPECTS : VIDEO_ASPECTS;
 
   function generate() {
     const cleanPrompt = prompt.trim();
@@ -50,7 +68,7 @@ export function AiStudioWorkspace() {
         mode,
         model: activeModel,
         prompt: cleanPrompt,
-        aspect: mode === "images" ? "9:16" : "16:9",
+        aspect: activeAspect,
         createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       },
       ...items,
@@ -127,6 +145,12 @@ export function AiStudioWorkspace() {
           prompt={prompt}
           setPrompt={setPrompt}
           onGenerate={generate}
+          models={activeModelsList}
+          activeModel={activeModel}
+          onModelChange={(model) => mode === "images" ? setImageModel(model) : setVideoModel(model)}
+          aspects={activeAspectsList}
+          activeAspect={activeAspect}
+          onAspectChange={(aspect) => mode === "images" ? setImageAspect(aspect) : setVideoAspect(aspect)}
         />
       </div>
 
@@ -229,6 +253,12 @@ function Composer({
   prompt,
   setPrompt,
   onGenerate,
+  models,
+  activeModel,
+  onModelChange,
+  aspects,
+  activeAspect,
+  onAspectChange,
 }: {
   mode: StudioMode;
   videoMode: VideoMode;
@@ -236,19 +266,43 @@ function Composer({
   prompt: string;
   setPrompt: (prompt: string) => void;
   onGenerate: () => void;
+  models: string[];
+  activeModel: string;
+  onModelChange: (model: string) => void;
+  aspects: string[];
+  activeAspect: string;
+  onAspectChange: (aspect: string) => void;
 }) {
   const isVideo = mode === "videos";
   const canGenerate = prompt.trim().length > 0;
 
   return (
     <section className="sticky bottom-5 z-20 mx-auto w-full max-w-5xl rounded-2xl border bg-card/95 p-4 shadow-2xl backdrop-blur sm:p-5">
-      <button
-        type="button"
-        className="absolute -top-4 left-1/2 flex h-8 w-16 -translate-x-1/2 items-center justify-center rounded-full border bg-card shadow-sm"
-        aria-label="Prompt panel handle"
-      >
-        <ChevronDown className="size-4" />
-      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="absolute -top-4 left-1/2 flex h-8 min-w-[8rem] max-w-full -translate-x-1/2 items-center justify-center gap-2 whitespace-nowrap rounded-full border bg-card px-4 shadow-sm hover:bg-accent transition-colors"
+            aria-label="Select model"
+          >
+            <span className="truncate text-xs font-medium text-muted-foreground">{activeModel}</span>
+            <ChevronDown className="size-3 text-muted-foreground shrink-0" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="center" className="w-56">
+          <DropdownMenuLabel>Select Model</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {models.map((m) => (
+            <DropdownMenuItem 
+              key={m} 
+              onClick={() => onModelChange(m)}
+              className={activeModel === m ? "bg-purple-50 text-purple-700 font-semibold" : ""}
+            >
+              {m}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {isVideo ? (
         <div className="mb-4 inline-flex max-w-full overflow-x-auto rounded-full bg-muted p-1">
@@ -296,7 +350,30 @@ function Composer({
 
       <div className="mt-4 border-t pt-4">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <Pill>{isVideo ? VIDEO_MODEL : IMAGE_MODEL}</Pill>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-10 max-w-full items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium shadow-sm sm:px-4 hover:bg-accent transition-colors"
+              >
+                <span className="truncate">{activeModel}</span>
+                <ChevronDown className="text-muted-foreground size-4 shrink-0" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuLabel>Select Model</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {models.map((m) => (
+                <DropdownMenuItem 
+                  key={m} 
+                  onClick={() => onModelChange(m)}
+                  className={activeModel === m ? "bg-purple-50 text-purple-700 font-semibold" : ""}
+                >
+                  {m}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Pill>{isVideo ? "16:9" : "9:16"}</Pill>
           {!isVideo ? (
             <div className="inline-flex rounded-lg bg-muted p-1">
