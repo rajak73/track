@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getRouter } from "@growthos/core";
 import { z } from "zod";
+import type { UsageContext } from "@growthos/ai";
+
 
 export async function POST(req: Request) {
   try {
@@ -35,7 +37,7 @@ Important: Always reply with a valid JSON object matching this schema: { "messag
       prompt: message,
       schema: z.object({ message: z.string() }),
       tier: "cheap",
-      ctx: usageCtx as unknown as import("@growthos/ai").UsageContext,
+      ctx: usageCtx as unknown as UsageContext,
     });
 
     return NextResponse.json({ message: res.data.message });

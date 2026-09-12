@@ -389,7 +389,30 @@ function Composer({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Pill>{isVideo ? "16:9" : "9:16"}</Pill>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="bg-background hover:bg-accent inline-flex h-10 max-w-full items-center gap-2 rounded-lg border px-3 text-sm font-medium shadow-sm transition-colors sm:px-4"
+              >
+                <span className="truncate">{activeAspect}</span>
+                <ChevronDown className="text-muted-foreground size-4 shrink-0" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuLabel>Select Aspect Ratio</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {aspects.map((a) => (
+                <DropdownMenuItem
+                  key={a}
+                  onClick={() => onAspectChange(a)}
+                  className={activeAspect === a ? "bg-purple-50 font-semibold text-purple-700" : ""}
+                >
+                  {a}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           {!isVideo ? (
             <div className="bg-muted inline-flex rounded-lg p-1">
               <SegmentedOption inactive>720p 0.5x</SegmentedOption>
