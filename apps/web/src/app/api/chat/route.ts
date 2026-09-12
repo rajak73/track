@@ -34,7 +34,7 @@ Important: Always reply with a valid JSON object matching this schema: { "messag
       system: systemPrompt,
       prompt: message,
       schema: z.object({ message: z.string() }),
-      tier: "fast",
+      tier: "cheap",
       ctx: usageCtx as unknown as import("@growthos/ai").UsageContext,
     });
 
