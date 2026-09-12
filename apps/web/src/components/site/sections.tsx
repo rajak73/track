@@ -456,7 +456,7 @@ export function Faq() {
 export function ClosingCta({ signedIn }: { signedIn: boolean }) {
   return (
     <Section className="border-border/60 border-t">
-      <div className="bg-foreground text-background rounded-3xl px-6 py-14 text-center sm:px-12">
+      <div className="bg-secondary text-secondary-foreground rounded-3xl px-6 py-14 text-center sm:px-12">
         <h2 className="text-pretty text-3xl font-semibold tracking-tight sm:text-4xl">
           Find out what your content is actually worth
         </h2>
@@ -465,7 +465,7 @@ export function ClosingCta({ signedIn }: { signedIn: boolean }) {
           what it suggests you post.
         </p>
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <Button asChild size="lg" variant="secondary">
+          <Button asChild size="lg" className="bg-background text-secondary hover:bg-background/90">
             <Link href={signedIn ? "/app" : "/signup"}>
               {signedIn ? "Open GrowthOS" : "Get started"} <ArrowRight />
             </Link>
@@ -474,7 +474,7 @@ export function ClosingCta({ signedIn }: { signedIn: boolean }) {
             asChild
             size="lg"
             variant="ghost"
-            className="text-background hover:bg-background/10 hover:text-background"
+            className="text-secondary-foreground hover:bg-secondary-foreground/10 hover:text-secondary-foreground"
           >
             <Link href="/how-it-works">See how it works</Link>
           </Button>
