@@ -78,14 +78,19 @@ export default async function IntegrationsPage({
                 key={a.id}
                 className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm"
               >
-                <div className="flex items-center gap-3">
+                {/* min-w-0 on the growing side, shrink-0 on the fixed side — the pair the
+                    provider rows below already use. Without it a flex item refuses to shrink
+                    below its content, and this row ran 5px past a 390px screen on CI's font
+                    metrics while fitting with 4px to spare on a Mac. A layout that depends on
+                    which machine rendered it is a layout that is not doing its job. */}
+                <div className="flex min-w-0 items-center gap-3">
                   {a.platform === "INSTAGRAM" ? (
-                    <Instagram className="size-5 text-pink-600" />
+                    <Instagram className="size-5 shrink-0 text-pink-600" />
                   ) : (
-                    <Youtube className="size-5 text-red-600" />
+                    <Youtube className="size-5 shrink-0 text-red-600" />
                   )}
-                  <div>
-                    <div className="font-medium">@{a.handle}</div>
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">@{a.handle}</div>
                     {/* §51. This read "1,200 followers · mock publisher". Neither the number nor
                         the phrase meant anything true to her: a demo connection has never spoken
                         to Instagram, so it knows nothing about her audience. */}
@@ -98,7 +103,7 @@ export default async function IntegrationsPage({
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <StatusBadge status={a.status} />
                   {canManage && a.status === "CONNECTED" ? (
                     <DisconnectAccount brandId={brandId} accountId={a.id} />
