@@ -19,7 +19,11 @@ export default async function LibraryPage({ params }: { params: Promise<{ brandI
       secondaryAction={{ label: "Teach brand brain", href: "brain" }}
       stats={[
         { label: "Assets", value: "Ready", detail: "Product images, demos, and service proof." },
-        { label: "Templates", value: "Reusable", detail: "Repeat winning structures with new hooks." },
+        {
+          label: "Templates",
+          value: "Reusable",
+          detail: "Repeat winning structures with new hooks.",
+        },
         { label: "Offers", value: "Live", detail: "Keep services, prices, and CTAs in sync." },
       ]}
       workflow={[

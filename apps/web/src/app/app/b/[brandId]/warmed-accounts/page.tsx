@@ -23,7 +23,11 @@ export default async function WarmedAccountsPage({
       secondaryAction={{ label: "Review analytics", href: "analytics" }}
       stats={[
         { label: "Warmup window", value: "3-5d", detail: "Build normal usage signals first." },
-        { label: "Posting ramp", value: "1-3x", detail: "Increase slowly once distribution appears." },
+        {
+          label: "Posting ramp",
+          value: "1-3x",
+          detail: "Increase slowly once distribution appears.",
+        },
         { label: "Readiness", value: "Tracked", detail: "Use data before scaling the calendar." },
       ]}
       workflow={[

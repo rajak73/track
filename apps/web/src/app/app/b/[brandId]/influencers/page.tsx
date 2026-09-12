@@ -22,7 +22,11 @@ export default async function InfluencersPage({
       primaryAction={{ label: "Open brand profile", href: "brain", icon: UsersRound }}
       secondaryAction={{ label: "Create in Studio", href: "studio" }}
       stats={[
-        { label: "Creator slots", value: "3", detail: "Use different personas for different angles." },
+        {
+          label: "Creator slots",
+          value: "3",
+          detail: "Use different personas for different angles.",
+        },
         { label: "Brand safety", value: "On", detail: "Creator rules come from your profile." },
         { label: "Reusable tone", value: "Saved", detail: "Keep the same style across posts." },
       ]}

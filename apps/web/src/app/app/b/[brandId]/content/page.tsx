@@ -20,7 +20,11 @@ export default async function ContentPage({ params }: { params: Promise<{ brandI
       stats={[
         { label: "Pipeline", value: "5", detail: "Idea, preview, approval, schedule, results." },
         { label: "Tracked CTAs", value: "On", detail: "Every post can carry measurable links." },
-        { label: "Edits", value: "Fast", detail: "Change scripts, captions, and schedules in place." },
+        {
+          label: "Edits",
+          value: "Fast",
+          detail: "Change scripts, captions, and schedules in place.",
+        },
       ]}
       workflow={[
         {

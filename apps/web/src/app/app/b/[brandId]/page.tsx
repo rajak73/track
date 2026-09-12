@@ -140,16 +140,16 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
-          <Card className="overflow-hidden border-black/10 bg-foreground text-background">
+          <Card className="bg-foreground text-background overflow-hidden border-black/10">
             <CardContent className="grid gap-6 p-6 md:grid-cols-[1fr_280px]">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-background/20 px-3 py-1 text-xs font-medium text-background/80">
+                <div className="border-background/20 text-background/80 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium">
                   <Flame className="size-3.5" /> Trending Content
                 </div>
                 <h2 className="mt-5 max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">
                   Turn what is already working into content for {ctx.brand.name}.
                 </h2>
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-background/70">
+                <p className="text-background/70 mt-3 max-w-2xl text-sm leading-relaxed">
                   Start with a proven format, remix the hook around your product, approve the
                   storyboard, then fill the calendar without leaving the app.
                 </p>
@@ -173,10 +173,10 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
                   <Link
                     key={format.title}
                     href={`${base}/${format.href}`}
-                    className="rounded-lg border border-background/15 bg-background/5 p-3 text-sm transition-colors hover:bg-background/10"
+                    className="border-background/15 bg-background/5 hover:bg-background/10 rounded-lg border p-3 text-sm transition-colors"
                   >
                     <div className="font-semibold">{format.title}</div>
-                    <div className="mt-1 text-xs leading-relaxed text-background/65">
+                    <div className="text-background/65 mt-1 text-xs leading-relaxed">
                       {format.body}
                     </div>
                   </Link>
@@ -202,7 +202,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
                 <Link
                   key={trend.id}
                   href={`${base}/trends/${trend.id}`}
-                  className="group rounded-lg border bg-card p-4 transition-shadow hover:shadow-md"
+                  className="bg-card group rounded-lg border p-4 transition-shadow hover:shadow-md"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-wrap gap-1.5">
@@ -210,30 +210,28 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
                       <Badge variant="outline">{labelize(trend.format)}</Badge>
                     </div>
                     <div className="text-right">
-                      <div className="font-semibold tabular-nums">
-                        {formatNumber(trend.views)}
-                      </div>
+                      <div className="font-semibold tabular-nums">{formatNumber(trend.views)}</div>
                       <div className="text-muted-foreground text-[10px] uppercase">views</div>
                     </div>
                   </div>
-                  <div className="mt-5 aspect-[9/12] rounded-lg border bg-muted p-4">
+                  <div className="bg-muted mt-5 aspect-[9/12] rounded-lg border p-4">
                     <div className="flex h-full flex-col justify-between">
                       <div className="text-sm font-semibold leading-snug">"{trend.hook}"</div>
                       <div className="space-y-2">
-                        <div className="h-2 w-5/6 rounded bg-foreground/15" />
-                        <div className="h-2 w-2/3 rounded bg-foreground/10" />
-                        <div className="h-2 w-4/5 rounded bg-foreground/10" />
+                        <div className="bg-foreground/15 h-2 w-5/6 rounded" />
+                        <div className="bg-foreground/10 h-2 w-2/3 rounded" />
+                        <div className="bg-foreground/10 h-2 w-4/5 rounded" />
                       </div>
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground">{trend.city ?? trend.region}</span>
-                        <span className="inline-flex items-center gap-1 font-medium text-primary">
+                        <span className="text-primary inline-flex items-center gap-1 font-medium">
                           Remix <ArrowRight className="size-3" />
                         </span>
                       </div>
                     </div>
                   </div>
                   <h3 className="mt-3 line-clamp-2 text-sm font-semibold">{trend.title}</h3>
-                  <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                  <div className="text-muted-foreground mt-2 flex items-center justify-between text-xs">
                     <span>Score {Math.round(trend.overallTrendScore)}</span>
                     <span>{formatNumber(trend.viewVelocity)}/hr</span>
                   </div>
@@ -354,7 +352,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
                   <Link
                     key={item.label}
                     href={`${base}/${item.href}`}
-                    className="flex items-center gap-2 rounded-lg border p-2.5 text-sm hover:bg-accent"
+                    className="hover:bg-accent flex items-center gap-2 rounded-lg border p-2.5 text-sm"
                   >
                     {item.done ? (
                       <CheckCircle2 className="size-4 text-emerald-600" />
@@ -538,7 +536,7 @@ export default async function BrandDashboard({ params }: { params: Promise<{ bra
           <Link
             key={title}
             href={`${base}/${href}`}
-            className="rounded-lg border bg-card p-4 transition-colors hover:bg-accent"
+            className="bg-card hover:bg-accent rounded-lg border p-4 transition-colors"
           >
             <Icon className="text-primary size-5" />
             <div className="mt-3 font-semibold">{title}</div>
