@@ -18,7 +18,23 @@ const SURFACES = [
   ["Analytics", "/analytics"],
   ["Connections", "/integrations"],
   ["Setup", "/salon"],
+  // Reachable from Settings and never covered here. Competitors was scrolling 189px sideways on
+  // a phone — not marginally, unconditionally — and no test was looking at it.
+  ["Settings", "/settings"],
+  ["Competitors", "/competitors"],
+  ["Trends", "/trends"],
+  ["Calendar", "/calendar"],
 ] as const;
+
+/**
+ * Widen every glyph slightly and look again.
+ *
+ * The 390px check passed on a Mac and failed on CI, because CI's font stack renders text a few
+ * pixels wider and Connections had four pixels of slack. A layout whose result depends on which
+ * machine drew it is not a layout that has been tested — so the sweep runs a second time with
+ * letter-spacing nudged out. Anything that survives is not relying on one font's metrics.
+ */
+const FONT_STRESS = "* { letter-spacing: 0.4px !important; }";
 
 /** Things that are true about our infrastructure and none of her business. */
 const PLUMBING = [
@@ -41,13 +57,23 @@ for (const width of [390, 1440]) {
       await page.goto(`/app/b/${brandId}${path}`, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("networkidle").catch(() => undefined);
 
-      const overflow = await page.evaluate(() => ({
-        scroll: document.documentElement.scrollWidth,
-        client: document.documentElement.clientWidth,
-      }));
+      const measure = () =>
+        page.evaluate(() => ({
+          scroll: document.documentElement.scrollWidth,
+          client: document.documentElement.clientWidth,
+        }));
+
+      const overflow = await measure();
       expect(overflow.scroll, `${name} scrolls sideways at ${width}px`).toBeLessThanOrEqual(
         overflow.client + 2,
       );
+
+      await page.addStyleTag({ content: FONT_STRESS });
+      const stressed = await measure();
+      expect(
+        stressed.scroll,
+        `${name} scrolls sideways at ${width}px once text renders slightly wider — it has no room to spare`,
+      ).toBeLessThanOrEqual(stressed.client + 2);
 
       const body = (await page.locator("body").innerText()).replace(/\s+/g, " ");
       for (const pattern of PLUMBING) {
