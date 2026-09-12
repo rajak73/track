@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { TrendCard } from "./trend-card";
 import { TrendToolbar } from "./toolbar";
 
-export const metadata = { title: "Trends" };
+export const metadata = { title: "Inspiration Library" };
 
 export default async function TrendsPage({
   params,
@@ -32,8 +32,8 @@ export default async function TrendsPage({
   return (
     <div>
       <PageHeader
-        title="What's trending"
-        description="Scored transparently: velocity, freshness, engagement, niche & regional relevance, commercial intent, adaptability, brand safety, minus saturation. Brand fit is computed per brand."
+        title="Inspiration Library"
+        description="Browse and remix high-performing short-form structures. Each trend is scored for velocity, freshness, engagement, niche fit, adaptability, and brand safety."
       />
       <TrendToolbar brandId={brandId} current={sp} />
       {trends.length === 0 ? (

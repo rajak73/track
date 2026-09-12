@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Blitz } from "./blitz";
 import { can } from "@growthos/shared";
 
-export const metadata = { title: "Ideas" };
+export const metadata = { title: "Blitz" };
 
 export default async function OpportunitiesPage({
   params,
@@ -26,8 +26,8 @@ export default async function OpportunitiesPage({
   return (
     <div>
       <PageHeader
-        title="Ideas for you"
-        description="Swipe through today's content opportunities. Approve to generate a cheap preview; reject with a reason so the recommender learns."
+        title="Blitz"
+        description="Swipe through content opportunities created from your brand profile and the current inspiration library. Approve to generate a preview; reject with a reason so tomorrow gets sharper."
       />
       <Blitz brandId={brandId} initial={serial} canDecide={can(ctx.role, "opportunity:decide")} />
     </div>
