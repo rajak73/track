@@ -32,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Hint } from "@/components/ui/tooltip";
+import { Chatbot } from "./chatbot";
 
 export interface ShellBrand {
   vertical?: string;
@@ -380,6 +381,7 @@ export function AppShell({
         </header>
         <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
       </div>
+      <Chatbot user={user} orgs={orgs} brands={brands} />
     </div>
   );
 }

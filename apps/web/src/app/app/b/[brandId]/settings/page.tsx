@@ -8,9 +8,15 @@ import {
   IndianRupee,
   Plug,
   Scissors,
+  Clapperboard,
+  PlaySquare,
+  Repeat,
+  Rocket,
   Settings as SettingsIcon,
   Swords,
   Users,
+  UsersRound,
+  Wand2,
   type LucideIcon,
 } from "lucide-react";
 import { authorizeBrand } from "@growthos/core";
@@ -117,6 +123,55 @@ export default async function BrandSettingsPage({
         ]),
   ];
 
+  /**
+   * Brought in with the chatbot work and kept reachable here rather than in the daily list.
+   * Each is a real screen; none of them is something an owner needs between clients, and putting
+   * six more entries in the sidebar is precisely what the simplicity pass removed. They are
+   * grouped honestly as previews, because that is what they currently are.
+   */
+  const previews: Entry[] = [
+    {
+      href: `${base}/ai-studio`,
+      label: "AI Studio",
+      detail: "Generate images and video from a prompt.",
+      icon: Wand2,
+    },
+    {
+      href: `${base}/automations`,
+      label: "Automations",
+      detail: "Fill the content calendar from one brief.",
+      icon: Repeat,
+    },
+    {
+      href: `${base}/content`,
+      label: "All content",
+      detail: "Every draft, scheduled post and published result in one list.",
+      icon: PlaySquare,
+    },
+    {
+      href: `${base}/library`,
+      label: "Library",
+      detail: "Brand assets, offers and reusable templates.",
+      icon: Clapperboard,
+    },
+    ...(creator
+      ? []
+      : [
+          {
+            href: `${base}/influencers`,
+            label: "UGC creators",
+            detail: "Design consistent creators for UGC-style posts.",
+            icon: UsersRound,
+          },
+        ]),
+    {
+      href: `${base}/warmed-accounts`,
+      label: "Warmed accounts",
+      detail: "Prepare social accounts before scaling volume.",
+      icon: Rocket,
+    },
+  ];
+
   const account: Entry[] = [
     {
       href: "/app/brands",
@@ -143,6 +198,7 @@ export default async function BrandSettingsPage({
     { title: creator ? "Your channel" : "Your business", entries: yours },
     { title: "Running it", entries: running },
     { title: "Explore", entries: explore },
+    { title: "Previews", entries: previews },
     { title: "Account", entries: account },
   ];
 
