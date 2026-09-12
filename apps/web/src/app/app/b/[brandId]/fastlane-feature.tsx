@@ -79,7 +79,7 @@ export function FastlaneFeaturePage({
             {modelStack.items.map((item) => {
               const ItemIcon = item.icon;
               return (
-                <div key={item.label} className="rounded-lg border bg-muted/40 p-4">
+                <div key={item.label} className="bg-muted/40 rounded-lg border p-4">
                   <div className="flex items-start gap-3">
                     <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
                       <ItemIcon className="size-5" />
@@ -134,7 +134,7 @@ export function FastlaneFeaturePage({
                 <Link
                   key={panel.title}
                   href={`${base}/${panel.href}`}
-                  className="block rounded-lg border p-3 transition-colors hover:bg-accent"
+                  className="hover:bg-accent block rounded-lg border p-3 transition-colors"
                 >
                   <div className="flex items-start gap-3">
                     <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
@@ -145,7 +145,7 @@ export function FastlaneFeaturePage({
                       <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
                         {panel.body}
                       </p>
-                      <div className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary">
+                      <div className="text-primary mt-2 inline-flex items-center gap-1 text-xs font-medium">
                         {panel.cta} <ArrowRight className="size-3" />
                       </div>
                     </div>

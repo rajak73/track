@@ -34,5 +34,7 @@ for (const { from, to } of copies) {
   fs.rmSync(to, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.cpSync(from, to, { recursive: true });
-  console.log(`standalone: copied ${path.relative(webRoot, from)} -> ${path.relative(webRoot, to)}`);
+  console.log(
+    `standalone: copied ${path.relative(webRoot, from)} -> ${path.relative(webRoot, to)}`,
+  );
 }

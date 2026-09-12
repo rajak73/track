@@ -113,10 +113,12 @@ export function AiStudioWorkspace() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm font-semibold shadow-sm">
+            <div className="bg-card flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-sm">
               <Coins className="size-4 text-purple-600" /> 8 credits
             </div>
-            <Button className="bg-gradient-to-r from-purple-600 to-pink-500 text-white hover:opacity-90 border-0">Buy more</Button>
+            <Button className="border-0 bg-gradient-to-r from-purple-600 to-pink-500 text-white hover:opacity-90">
+              Buy more
+            </Button>
           </div>
         </header>
 
@@ -147,16 +149,20 @@ export function AiStudioWorkspace() {
           onGenerate={generate}
           models={activeModelsList}
           activeModel={activeModel}
-          onModelChange={(model) => mode === "images" ? setImageModel(model) : setVideoModel(model)}
+          onModelChange={(model) =>
+            mode === "images" ? setImageModel(model) : setVideoModel(model)
+          }
           aspects={activeAspectsList}
           activeAspect={activeAspect}
-          onAspectChange={(aspect) => mode === "images" ? setImageAspect(aspect) : setVideoAspect(aspect)}
+          onAspectChange={(aspect) =>
+            mode === "images" ? setImageAspect(aspect) : setVideoAspect(aspect)
+          }
         />
       </div>
 
       <Button
         size="icon"
-        className="fixed bottom-24 right-6 size-14 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-xl hover:opacity-90 border-0"
+        className="fixed bottom-24 right-6 size-14 rounded-full border-0 bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-xl hover:opacity-90"
         aria-label="Open assistant"
       >
         <Wand2 className="size-6" />
@@ -184,7 +190,7 @@ function EmptyCanvas({ mode }: { mode: StudioMode }) {
 
 function GenerationCard({ item, onDelete }: { item: Generation; onDelete: () => void }) {
   return (
-    <article className="overflow-hidden rounded-xl border bg-card shadow-sm">
+    <article className="bg-card overflow-hidden rounded-xl border shadow-sm">
       <div
         className={cn(
           "flex items-center justify-center bg-gradient-to-br from-purple-100 via-pink-50 to-purple-100 p-5",
@@ -212,7 +218,12 @@ function GenerationCard({ item, onDelete }: { item: Generation; onDelete: () => 
             <Button variant="ghost" size="icon-sm" aria-label="Download generation">
               <Download />
             </Button>
-            <Button variant="ghost" size="icon-sm" onClick={onDelete} aria-label="Delete generation">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onDelete}
+              aria-label="Delete generation"
+            >
               <Trash2 />
             </Button>
           </div>
@@ -238,7 +249,9 @@ function ModeButton({
       aria-pressed={active}
       className={cn(
         "relative min-w-24 rounded-full px-5 py-2 text-base font-medium transition-all",
-        active ? "bg-card text-foreground shadow-md" : "text-muted-foreground hover:text-foreground",
+        active
+          ? "bg-card text-foreground shadow-md"
+          : "text-muted-foreground hover:text-foreground",
       )}
     >
       {children}
@@ -277,26 +290,28 @@ function Composer({
   const canGenerate = prompt.trim().length > 0;
 
   return (
-    <section className="sticky bottom-5 z-20 mx-auto w-full max-w-5xl rounded-2xl border bg-card/95 p-4 shadow-2xl backdrop-blur sm:p-5">
+    <section className="bg-card/95 sticky bottom-5 z-20 mx-auto w-full max-w-5xl rounded-2xl border p-4 shadow-2xl backdrop-blur sm:p-5">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="absolute -top-4 left-1/2 flex h-8 min-w-[8rem] max-w-full -translate-x-1/2 items-center justify-center gap-2 whitespace-nowrap rounded-full border bg-card px-4 shadow-sm hover:bg-accent transition-colors"
+            className="bg-card hover:bg-accent absolute -top-4 left-1/2 flex h-8 min-w-[8rem] max-w-full -translate-x-1/2 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4 shadow-sm transition-colors"
             aria-label="Select model"
           >
-            <span className="truncate text-xs font-medium text-muted-foreground">{activeModel}</span>
-            <ChevronDown className="size-3 text-muted-foreground shrink-0" />
+            <span className="text-muted-foreground truncate text-xs font-medium">
+              {activeModel}
+            </span>
+            <ChevronDown className="text-muted-foreground size-3 shrink-0" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center" className="w-56">
           <DropdownMenuLabel>Select Model</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {models.map((m) => (
-            <DropdownMenuItem 
-              key={m} 
+            <DropdownMenuItem
+              key={m}
               onClick={() => onModelChange(m)}
-              className={activeModel === m ? "bg-purple-50 text-purple-700 font-semibold" : ""}
+              className={activeModel === m ? "bg-purple-50 font-semibold text-purple-700" : ""}
             >
               {m}
             </DropdownMenuItem>
@@ -305,7 +320,7 @@ function Composer({
       </DropdownMenu>
 
       {isVideo ? (
-        <div className="mb-4 inline-flex max-w-full overflow-x-auto rounded-full bg-muted p-1">
+        <div className="bg-muted mb-4 inline-flex max-w-full overflow-x-auto rounded-full p-1">
           <SubModeButton active={videoMode === "video"} onClick={() => setVideoMode("video")}>
             Video
           </SubModeButton>
@@ -321,7 +336,7 @@ function Composer({
       <div className="flex gap-4">
         <button
           type="button"
-          className="flex size-20 shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-background text-muted-foreground hover:bg-accent"
+          className="bg-background text-muted-foreground hover:bg-accent flex size-20 shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-dashed"
           aria-label={isVideo ? "Upload image for video" : "Upload image reference"}
         >
           {isVideo ? <ImageIcon className="size-5" /> : <Upload className="size-4" />}
@@ -339,7 +354,7 @@ function Composer({
           onKeyDown={(event) => {
             if ((event.ctrlKey || event.metaKey) && event.key === "Enter") onGenerate();
           }}
-          className="min-h-20 flex-1 resize-none border-0 bg-transparent pt-2 text-base outline-none placeholder:text-muted-foreground sm:text-lg"
+          className="placeholder:text-muted-foreground min-h-20 flex-1 resize-none border-0 bg-transparent pt-2 text-base outline-none sm:text-lg"
           placeholder={
             isVideo
               ? "describe the motion (optional, e.g. slow zoom on the face)"
@@ -354,7 +369,7 @@ function Composer({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="inline-flex h-10 max-w-full items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium shadow-sm sm:px-4 hover:bg-accent transition-colors"
+                className="bg-background hover:bg-accent inline-flex h-10 max-w-full items-center gap-2 rounded-lg border px-3 text-sm font-medium shadow-sm transition-colors sm:px-4"
               >
                 <span className="truncate">{activeModel}</span>
                 <ChevronDown className="text-muted-foreground size-4 shrink-0" />
@@ -364,10 +379,10 @@ function Composer({
               <DropdownMenuLabel>Select Model</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {models.map((m) => (
-                <DropdownMenuItem 
-                  key={m} 
+                <DropdownMenuItem
+                  key={m}
                   onClick={() => onModelChange(m)}
-                  className={activeModel === m ? "bg-purple-50 text-purple-700 font-semibold" : ""}
+                  className={activeModel === m ? "bg-purple-50 font-semibold text-purple-700" : ""}
                 >
                   {m}
                 </DropdownMenuItem>
@@ -376,7 +391,7 @@ function Composer({
           </DropdownMenu>
           <Pill>{isVideo ? "16:9" : "9:16"}</Pill>
           {!isVideo ? (
-            <div className="inline-flex rounded-lg bg-muted p-1">
+            <div className="bg-muted inline-flex rounded-lg p-1">
               <SegmentedOption inactive>720p 0.5x</SegmentedOption>
               <SegmentedOption>1080p</SegmentedOption>
               <SegmentedOption>1</SegmentedOption>
@@ -393,7 +408,7 @@ function Composer({
               <Sparkles className="size-4 text-pink-500" /> Template
             </Pill>
             <Button
-              className="bg-gradient-to-r from-purple-600 to-pink-500 px-5 text-sm text-white hover:opacity-90 sm:text-base border-0"
+              className="border-0 bg-gradient-to-r from-purple-600 to-pink-500 px-5 text-sm text-white hover:opacity-90 sm:text-base"
               disabled={!canGenerate}
               onClick={onGenerate}
             >
@@ -423,7 +438,9 @@ function SubModeButton({
       aria-pressed={active}
       className={cn(
         "whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-all",
-        active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+        active
+          ? "bg-card text-foreground shadow-sm"
+          : "text-muted-foreground hover:text-foreground",
       )}
     >
       {children}
@@ -435,7 +452,7 @@ function Pill({ children }: { children: ReactNode }) {
   return (
     <button
       type="button"
-      className="inline-flex h-10 max-w-full items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium shadow-sm sm:px-4"
+      className="bg-background inline-flex h-10 max-w-full items-center gap-2 rounded-lg border px-3 text-sm font-medium shadow-sm sm:px-4"
     >
       <span className="truncate">{children}</span>
       <ChevronDown className="text-muted-foreground size-4 shrink-0" />
@@ -443,13 +460,7 @@ function Pill({ children }: { children: ReactNode }) {
   );
 }
 
-function SegmentedOption({
-  children,
-  inactive,
-}: {
-  children: ReactNode;
-  inactive?: boolean;
-}) {
+function SegmentedOption({ children, inactive }: { children: ReactNode; inactive?: boolean }) {
   return (
     <button
       type="button"

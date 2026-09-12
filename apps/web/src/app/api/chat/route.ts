@@ -41,6 +41,9 @@ Important: Always reply with a valid JSON object matching this schema: { "messag
     return NextResponse.json({ message: res.data.message });
   } catch (error: unknown) {
     console.error("Chat API error:", error);
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Unknown error" }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Unknown error" },
+      { status: 500 },
+    );
   }
 }
