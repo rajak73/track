@@ -66,9 +66,9 @@ export function AiStudioWorkspace() {
       {
         id: Date.now(),
         mode,
-        model: activeModel,
+        model: activeModel || "",
         prompt: cleanPrompt,
-        aspect: activeAspect,
+        aspect: activeAspect || "",
         createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       },
       ...items,
