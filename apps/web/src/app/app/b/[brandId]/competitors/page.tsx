@@ -33,7 +33,10 @@ export default async function CompetitorsPage({
           description="Add 2–5 accounts in your niche to see format shifts, hook patterns and content gaps."
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-3">
+        // *:min-w-0 on the grid, as everywhere else that lays cards out in columns. A grid item
+        // defaults to min-width:auto and refuses to shrink below its content, so one long handle
+        // inside a card pushed this page 189px wider than a phone screen.
+        <div className="grid gap-6 *:min-w-0 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
             <Card>
               <CardHeader>
@@ -94,13 +97,15 @@ export default async function CompetitorsPage({
             {competitors.map((c) => (
               <Card key={c.id} className="p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-semibold">{c.name}</div>
-                    <div className="text-muted-foreground text-xs">
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold">{c.name}</div>
+                    <div className="text-muted-foreground truncate text-xs">
                       {c.handle} · {formatNumber(c.followers)} followers
                     </div>
                   </div>
-                  <RemoveCompetitor brandId={brandId} competitorId={c.id} />
+                  <div className="shrink-0">
+                    <RemoveCompetitor brandId={brandId} competitorId={c.id} />
+                  </div>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
                   <div className="bg-muted rounded-md p-2">
