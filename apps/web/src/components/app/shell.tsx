@@ -8,6 +8,7 @@ import {
   Brain,
   Building2,
   CalendarDays,
+  Clapperboard,
   ChevronsUpDown,
   Coins,
   CreditCard,
@@ -16,6 +17,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PlaySquare,
   Plug,
   Rocket,
   Scissors,
@@ -43,6 +45,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Hint } from "@/components/ui/tooltip";
+import { Chatbot } from "./chatbot";
 
 export interface ShellBrand {
   vertical?: string;
@@ -73,34 +76,38 @@ export interface ShellOrg {
  */
 const BRAND_NAV: { group: string; items: { href: string; label: string; icon: LucideIcon }[] }[] = [
   {
-    group: "Every day",
+    group: "Create",
     items: [
       { href: "", label: "Home", icon: LayoutDashboard },
-      { href: "/opportunities", label: "Ideas", icon: Sparkles },
-      { href: "/studio", label: "Content", icon: Wand2 },
-      { href: "/calendar", label: "Schedule", icon: CalendarDays },
+      { href: "/opportunities", label: "Blitz", icon: Sparkles },
+      { href: "/trends", label: "Inspiration Library", icon: Flame },
+      { href: "/automations", label: "Automations", icon: CalendarDays },
+      { href: "/ai-studio", label: "AI Studio", icon: Wand2 },
     ],
   },
   {
-    group: "Customers & money",
+    group: "Manage",
     items: [
-      { href: "/leads", label: "Customers", icon: UsersRound },
-      { href: "/revenue", label: "Revenue", icon: IndianRupee },
-      { href: "/analytics", label: "Performance", icon: BarChart3 },
+      { href: "/influencers", label: "Influencers", icon: UsersRound },
+      { href: "/content", label: "Content", icon: PlaySquare },
+      { href: "/library", label: "Library", icon: Clapperboard },
+      { href: "/calendar", label: "Calendar", icon: CalendarDays },
+      { href: "/analytics", label: "Analytics", icon: BarChart3 },
     ],
   },
   {
-    group: "Your business",
+    group: "Growth",
     items: [
+      { href: "/warmed-accounts", label: "Warmed Accounts", icon: Rocket },
+      { href: "/leads", label: "Customers", icon: IndianRupee },
       { href: "/brain", label: "Business profile", icon: Brain },
-      { href: "/setup", label: "__SETUP__", icon: Scissors },
       { href: "/integrations", label: "Connections", icon: Plug },
     ],
   },
   {
-    group: "Explore",
+    group: "Research",
     items: [
-      { href: "/trends", label: "What's trending", icon: Flame },
+      { href: "/setup", label: "__SETUP__", icon: Scissors },
       { href: "/competitors", label: "Others in your trade", icon: Swords },
     ],
   },
@@ -295,7 +302,7 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-screen overflow-hidden">
       <aside className="bg-sidebar hidden w-64 shrink-0 flex-col border-r lg:flex">
         <div className="px-4 pb-2 pt-4">
           <Link href="/app" className="mb-3 flex items-center gap-2 px-1 font-semibold">
@@ -354,7 +361,7 @@ export function AppShell({
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
         <header className="bg-background/80 sticky top-0 z-30 flex h-14 items-center gap-3 border-b px-4 backdrop-blur lg:px-6">
           <Button
             variant="ghost"
@@ -409,6 +416,7 @@ export function AppShell({
           </DropdownMenu>
         </header>
         <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
+        <Chatbot user={user} orgs={orgs} brands={brands} />
       </div>
     </div>
   );
