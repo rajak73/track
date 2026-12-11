@@ -19,6 +19,8 @@ export default defineConfig({
   test: {
     projects: [
       {
+        // The web app's own "@/..." path alias, so route handlers can be unit-tested directly.
+        resolve: { alias: { "@": path.resolve(__dirname, "apps/web/src") } },
         test: {
           name: "unit",
           include: unitInclude,
