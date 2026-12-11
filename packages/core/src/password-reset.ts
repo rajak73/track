@@ -227,18 +227,26 @@ export async function completePasswordReset(token: string, newPassword: string) 
     });
 
   const passwordHash = await hashPassword(newPassword);
-  await prisma.$transaction([
-    prisma.passwordResetToken.update({
-      where: { id: row.id },
+  await prisma.$transaction(async (tx) => {
+    // Claim the token conditionally. Two submissions of the same link can both pass the check
+    // above; only one of them may get past this line, so the link sets exactly one password.
+    const claimed = await tx.passwordResetToken.updateMany({
+      where: { id: row.id, usedAt: null, expiresAt: { gt: new Date() } },
       data: { usedAt: new Date() },
-    }),
-    prisma.user.update({ where: { id: row.userId }, data: { passwordHash } }),
+    });
+    if (claimed.count !== 1)
+      throw new AppError("This reset link has expired or has already been used.", {
+        status: 400,
+        code: "RESET_TOKEN_INVALID",
+      });
+    // A new hash also ends every session opened with the old password (see passwordFingerprint).
+    await tx.user.update({ where: { id: row.userId }, data: { passwordHash } });
     // Any other outstanding link for this account dies with it.
-    prisma.passwordResetToken.updateMany({
+    await tx.passwordResetToken.updateMany({
       where: { userId: row.userId, usedAt: null },
       data: { usedAt: new Date() },
-    }),
-    prisma.auditLog.create({
+    });
+    await tx.auditLog.create({
       data: {
         userId: row.userId,
         action: "auth.password_reset_completed",
@@ -246,8 +254,8 @@ export async function completePasswordReset(token: string, newPassword: string) 
         entityId: row.userId,
         metadata: {},
       },
-    }),
-  ]);
+    });
+  });
   return { userId: row.userId, email: row.user.email };
 }
 

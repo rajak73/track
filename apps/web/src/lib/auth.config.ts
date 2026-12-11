@@ -25,6 +25,8 @@ export const authConfig = {
       if (session.user && token.sub) {
         session.user.id = token.sub;
         (session.user as { isSuperAdmin?: boolean }).isSuperAdmin = Boolean(token.isSuperAdmin);
+        // Password marker (set in auth.ts at sign-in); compared with the stored hash per request.
+        (session.user as { pwf?: unknown }).pwf = token.pwf;
       }
       return session;
     },
