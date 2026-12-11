@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { handleInboundWhatsApp } from "@growthos/core";
+import { parseJsonBody } from "@growthos/shared";
 import { fail, ok } from "@/lib/api";
 
 /** Meta webhook verification handshake. */
@@ -18,7 +19,7 @@ export async function POST(req: NextRequest) {
   try {
     const raw = await req.text();
     const results = await handleInboundWhatsApp(
-      JSON.parse(raw || "{}"),
+      parseJsonBody(raw || "{}"),
       raw,
       req.headers.get("x-hub-signature-256"),
     );
