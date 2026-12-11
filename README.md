@@ -114,8 +114,9 @@ All variables are documented in [`.env.example`](.env.example). The app boots wi
 | Storage | `STORAGE_DRIVER` (`local`\|`s3`), `STORAGE_LOCAL_DIR`, `S3_*` | local `./storage`, served via `/media/*` |
 | Social | `META_APP_ID/SECRET`, `YOUTUBE_CLIENT_ID/SECRET`, `YOUTUBE_API_KEY` | mock publishers; YouTube trend provider off |
 | WhatsApp | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | mock WhatsApp provider (messages stored, "simulate reply" UI) |
-| Billing | `RAZORPAY_KEY_ID/SECRET`, `RAZORPAY_WEBHOOK_SECRET` | mock checkout page |
-| Webhooks | `WEBHOOK_SHARED_SECRET` | inbound lead/revenue webhooks reject everything |
+| Billing | `RAZORPAY_KEY_ID/SECRET`, `RAZORPAY_WEBHOOK_SECRET` | mock checkout page in development/test; in staging/production paid checkout is refused (503) and the mock checkout is disabled |
+| Webhooks | `WEBHOOK_SHARED_SECRET`, `WEBHOOK_ALLOW_LEGACY_SIGNATURE` | inbound lead/revenue webhooks reject everything. Each brand signs with its own secret derived from this one (see [Inbound webhooks](#inbound-webhooks)) |
+| Network | `TRUSTED_PROXY_COUNT` | `1`: the client IP used for rate limits is the last `X-Forwarded-For` entry, written by the one proxy in front of the app |
 | Demo | `DEMO_EMAIL`, `DEMO_PASSWORD` | `demo@growthos.in` / `demo1234` |
 
 ## Database
@@ -216,11 +217,11 @@ runs it first: a full disk otherwise surfaces much later as a confusing build er
 ### Running tests
 
 ```bash
-pnpm test:unit          # 157 unit tests: scoring, attribution, ROI, credits math, permissions, router, rendering, temp-dir safety, mocks
-pnpm test:integration   # 127 integration tests against Postgres: tenancy, credits, trends, opportunities, generation, provider degradation, publishing, attribution, billing, WhatsApp, jobs
+pnpm test:unit          # 250+ unit tests: scoring, attribution, ROI, credits math, permissions, router, rendering, temp-dir safety, mocks
+pnpm test:integration   # 210+ integration tests against Postgres: tenancy, credits, trends, opportunities, generation, provider degradation, publishing, attribution, billing, WhatsApp, jobs
 pnpm test:e2e           # 32 Playwright tests: starts a production server on :3100 (see e2e/tests)
 pnpm test:all           # unit then integration, as two separate processes
-pnpm typecheck && pnpm lint && pnpm format:check
+pnpm typecheck && pnpm lint && pnpm format:check   # typecheck covers every package and app
 ```
 
 **Unit and integration run as separate processes on purpose.** A single combined `vitest run`
@@ -270,7 +271,25 @@ Every integration has a **real adapter** and a **mock adapter** behind the same 
 | Billing | Razorpay orders + webhook signature | `/app/billing/mock-checkout` |
 | Storage | S3 / Cloudflare R2 | Local disk + `/media/*` route |
 | Brand sources | Website (cheerio), Instagram handle | Shopify / WooCommerce / Google Business Profile / WhatsApp catalog / PDF adapters are registered but require credentials |
-| Commerce webhooks | `POST /api/webhooks/revenue/:brandId`, `/leads/:brandId` (HMAC), `/razorpay`, `/whatsapp` | — |
+| Commerce webhooks | `POST /api/webhooks/revenue/:brandId`, `/leads/:brandId` (per-brand HMAC + timestamp), `/razorpay`, `/whatsapp` | — |
+
+### Inbound webhooks
+
+Lead and revenue webhooks are signed per brand, so a secret handed to one salon's developer
+cannot post into another brand. The brand's secret is derived from `WEBHOOK_SHARED_SECRET` and
+the brand id (nothing is stored); print it with `pnpm webhook:secret <brandId>`. Each request
+carries:
+
+```
+X-Webhook-Timestamp: <unix seconds>
+X-Webhook-Signature: sha256=<hex HMAC-SHA256(brandSecret, "<timestamp>.<raw body>")>
+```
+
+Requests more than five minutes from the server clock are refused, so a captured request cannot
+be replayed later. The old scheme (`WEBHOOK_SHARED_SECRET` over the bare body, no timestamp) is
+still accepted in development and test; in staging and production it is refused unless
+`WEBHOOK_ALLOW_LEGACY_SIGNATURE=true` is set while existing integrations move over. Malformed
+JSON is answered with `400 INVALID_JSON`.
 
 ## Product surface
 
@@ -280,7 +299,7 @@ Responsive layout (desktop sidebar, mobile drawer), loading skeletons, empty sta
 
 ## Security
 
-Server-side authorization on every route (`withAuth` + `authorizeBrand`/`authorizeOrg`), tenant-scoped queries, zod validation for every body/query, HMAC-verified webhooks with in-memory rate limiting, MIME sniffing + size limits for uploads, path-traversal-safe storage keys, AES-256-GCM encrypted social tokens, safe redirect checks, httpOnly visitor cookie, super-admin gate for `/admin`, secrets only via env. Auth.js issues JWT sessions (Google linking allowed by email).
+Server-side authorization on every route (`withAuth` + `authorizeBrand`/`authorizeOrg`, including the in-app assistant at `/api/chat`, which bills usage only to the caller's own organization), tenant-scoped queries, zod validation for every body/query, per-brand HMAC-verified webhooks with a replay window, login rate limiting inside the Credentials provider itself (so `/api/auth/callback/credentials` cannot be brute-forced directly), client IPs taken from the trusted proxy hop rather than the spoofable first `X-Forwarded-For` entry, sessions ended by a password reset, atomic and idempotent payment fulfilment, the mock checkout disabled outside development/test, MIME sniffing + size limits for uploads, path-traversal-safe storage keys, AES-256-GCM encrypted social tokens, safe redirect checks, httpOnly visitor cookie, super-admin gate for `/admin`, secrets only via env. Auth.js issues JWT sessions (Google linking allowed by email).
 
 ## Known limitations & external blockers
 
@@ -290,5 +309,5 @@ Server-side authorization on every route (`withAuth` + `authorizeBrand`/`authori
 - Localization quality in mock mode is template/dictionary based; with an LLM key the pipeline prompts for true cultural adaptation.
 - Multi-touch attribution is implemented as a pure helper (linear) but not surfaced in UI; first/last touch are.
 - Screen-recording reels use uploaded assets; no in-browser recorder.
-- Rate limiting is per-process; put a WAF/CDN in front for production.
+- Rate limiting is shared through Redis when `REDIS_URL` is set and per-process otherwise; put a WAF/CDN in front for production.
 - The in-process job driver runs jobs inside the web process; use Redis + the worker in production.
