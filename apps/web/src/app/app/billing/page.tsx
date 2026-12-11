@@ -33,7 +33,7 @@ export default async function BillingPage() {
     <div>
       <PageHeader
         title="Billing & credits"
-        description={`Platform subscription + generation credits. 1 credit ≈ ₹5. Provider: ${b.provider === "RAZORPAY" ? "Razorpay" : "Mock checkout (Razorpay keys not set)"}.`}
+        description={`Platform subscription + generation credits. 1 credit ≈ ₹5. Provider: ${b.provider === "RAZORPAY" ? "Razorpay" : b.provider === "UNCONFIGURED" ? "not configured, so paid checkout is unavailable" : "Mock checkout (Razorpay keys not set)"}.`}
       />
       <div className="grid gap-3 sm:grid-cols-4">
         <StatCard
