@@ -22,7 +22,7 @@
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/jobs && tsc --noEmit -p apps/worker && tsc --noEmit -p apps/web && tsc --noEmit -p e2e",
+    "typecheck": "tsc --noEmit -p packages/shared && tsc --noEmit -p packages/db && tsc --noEmit -p packages/ai && tsc --noEmit -p packages/integrations && tsc --noEmit -p packages/rendering && tsc --noEmit -p packages/analytics && tsc --noEmit -p packages/core && tsc --noEmit -p packages/jobs && tsc --noEmit -p apps/worker && tsc --noEmit -p apps/web && tsc --noEmit -p e2e",
     "test": "vitest run --project unit",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
@@ -53,7 +53,8 @@
     "smoke:provider:youtube": "tsx packages/core/src/scripts/provider-smoke.ts youtube",
     "smoke:provider:razorpay": "tsx packages/core/src/scripts/provider-smoke.ts razorpay",
     "smoke:provider:sarvam": "tsx packages/core/src/scripts/provider-smoke.ts sarvam",
-    "check:queue": "tsx apps/worker/src/scripts/queue-check.ts"
+    "check:queue": "tsx apps/worker/src/scripts/queue-check.ts",
+    "webhook:secret": "tsx packages/core/src/scripts/webhook-secret.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
