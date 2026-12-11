@@ -46,8 +46,16 @@ export interface RateLimitResult {
   scope: "redis" | "process";
 }
 
+/** Above this many keys, expired buckets are swept so a long-lived process cannot grow forever. */
+const LOCAL_SWEEP_THRESHOLD = 10_000;
+
+function sweepExpired(now: number): void {
+  for (const [key, bucket] of local) if (bucket.reset < now) local.delete(key);
+}
+
 function localCheck(key: string, limit: number, windowMs: number): RateLimitResult {
   const now = Date.now();
+  if (local.size >= LOCAL_SWEEP_THRESHOLD) sweepExpired(now);
   const b = local.get(key);
   if (!b || b.reset < now) {
     local.set(key, { count: 1, reset: now + windowMs });
@@ -89,6 +97,11 @@ export async function checkRateLimit(
 /** True when limits are actually shared across instances. */
 export function rateLimitIsDistributed(): boolean {
   return Boolean(process.env.REDIS_URL) && jobDriver() === "bullmq";
+}
+
+/** Number of keys held by the in-process fallback (for tests and diagnostics). */
+export function localRateLimitKeyCount(): number {
+  return local.size;
 }
 
 export function resetRateLimitCacheForTests(): void {
