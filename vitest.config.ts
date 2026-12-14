@@ -19,6 +19,8 @@ export default defineConfig({
   test: {
     projects: [
       {
+        // The web app's own "@/..." path alias, so route handlers can be unit-tested directly.
+        resolve: { alias: { "@": path.resolve(__dirname, "apps/web/src") } },
         test: {
           name: "unit",
           include: unitInclude,
@@ -26,7 +28,6 @@ export default defineConfig({
           pool: "threads",
           setupFiles: [path.resolve(__dirname, "vitest.setup.ts")],
           maxWorkers: unitWorkers,
-          poolOptions: { threads: { maxThreads: unitWorkers, minThreads: 1 } },
         },
       },
       {
@@ -43,7 +44,10 @@ export default defineConfig({
           // must not run in parallel with each other regardless of available memory.
           fileParallelism: false,
           pool: "forks",
-          poolOptions: { forks: { singleFork: true } },
+          // Vitest 4 form of the old `poolOptions.forks.singleFork`: one child process for every
+          // file, without per-file module isolation.
+          maxWorkers: 1,
+          isolate: false,
           testTimeout: 60000,
           hookTimeout: 120000,
         },

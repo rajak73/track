@@ -38,7 +38,7 @@ Trend ──scoreTrendsForBrand──▶ TrendBrandScore ──generateOpportuni
 - `/r/<code>` records a `ClickEvent` with a 180-day httpOnly `gos_vid` visitor cookie and redirects (UTM-tagged for web, `wa.me` for WhatsApp).
 - `createLead` stitches touches from: visitor click history, explicit tracking code, explicit content id. First/last touch are denormalised on the lead; touches keep the full path.
 - `recordConversion` / `recordRevenue` resolve the attributed content via the active model (default LAST_TOUCH); revenue is idempotent on `(brandId, source, externalId)`.
-- Webhooks: `/api/webhooks/leads/:brandId`, `/api/webhooks/revenue/:brandId` (HMAC-SHA256 `X-Webhook-Signature`), `/api/webhooks/razorpay` (Razorpay signature), `/api/webhooks/whatsapp` (Meta signature + verify handshake).
+- Webhooks: `/api/webhooks/leads/:brandId`, `/api/webhooks/revenue/:brandId` (per-brand HMAC-SHA256 `X-Webhook-Signature` over `X-Webhook-Timestamp.body`, 5-minute replay window), `/api/webhooks/razorpay` (Razorpay signature), `/api/webhooks/whatsapp` (Meta signature + verify handshake).
 
 ## Scoring configuration
 

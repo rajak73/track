@@ -37,7 +37,10 @@ FROM base AS runtime
 ENV NODE_ENV=production
 # APP_ENV is NOT defaulted here on purpose: every deployment must state what it is, so a
 # staging container can never be mistaken for production by the boot-time config guard.
-COPY --from=build /app /app
+# Run as the image's unprivileged `node` user, not root: a compromised process then cannot
+# modify the app or the system. It owns /app so local-disk storage (dev/staging only) still works.
+COPY --from=build --chown=node:node /app /app
+USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { MessageCircle, X, Send, Bot, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
@@ -13,12 +14,8 @@ interface Message {
 
 export function Chatbot({
   user,
-  orgs,
-  brands,
 }: {
   user: { name?: string | null; email?: string | null; image?: string | null };
-  orgs: { id: string; name: string }[];
-  brands: { id: string; name: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -30,6 +27,8 @@ export function Chatbot({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // The brand in view, if any. The server checks it against the user's memberships.
+  const brandId = usePathname()?.match(/^\/app\/b\/([^/?]+)/)?.[1];
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -49,16 +48,15 @@ export function Chatbot({
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: userMessage,
-          context: { user, orgs, brands },
-        }),
+        body: JSON.stringify({ message: userMessage, brandId }),
       });
 
       if (!res.ok) throw new Error("Failed to fetch response");
 
-      const data = await res.json();
-      setMessages((prev) => [...prev, { role: "assistant", content: data.message }]);
+      const data = (await res.json()) as { ok: boolean; data?: { message: string } };
+      if (!data.ok || !data.data) throw new Error("Unexpected response");
+      const reply = data.data.message;
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
     } catch (_err) {
       setMessages((prev) => [
         ...prev,

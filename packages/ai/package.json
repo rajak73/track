@@ -13,7 +13,7 @@
     "@growthos/db": "workspace:*",
     "@anthropic-ai/sdk": "^0.123.0",
     "openai": "^7.10.0",
-    "zod": "^4.5.4",
-    "sharp": "^0.35.4"
+    "zod": "^4.6.7",
+    "sharp": "^0.35.6"
   }
 }

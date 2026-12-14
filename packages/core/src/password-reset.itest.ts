@@ -7,7 +7,7 @@ import {
   findValidResetToken,
   RESET_TOKEN_TTL_MS,
 } from "./password-reset";
-import { authenticateWithPassword } from "./auth";
+import { authenticateWithPassword, passwordFingerprint, sessionMatchesPassword } from "./auth";
 
 const APP = "http://localhost:3000";
 
@@ -69,6 +69,28 @@ describe("§3 password reset", () => {
     await expect(
       authenticateWithPassword("viewer@test.in", "first-new-password"),
     ).resolves.toBeTruthy();
+  });
+
+  it("lets only one of two simultaneous submissions of the same link through", async () => {
+    const token = await tokenFor("editor@test.in");
+    const results = await Promise.allSettled([
+      completePasswordReset(token, "racer-one-password"),
+      completePasswordReset(token, "racer-two-password"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(rejected.reason).toMatchObject({ code: "RESET_TOKEN_INVALID" });
+  });
+
+  it("ends sessions opened with the old password", async () => {
+    const before = await prisma.user.findUniqueOrThrow({ where: { email: "viewer@test.in" } });
+    const sessionMarker = passwordFingerprint(before.passwordHash);
+    expect(sessionMatchesPassword(sessionMarker, before.passwordHash)).toBe(true);
+
+    await completePasswordReset(await tokenFor("viewer@test.in"), "post-compromise-password");
+
+    const after = await prisma.user.findUniqueOrThrow({ where: { email: "viewer@test.in" } });
+    expect(sessionMatchesPassword(sessionMarker, after.passwordHash)).toBe(false);
   });
 
   it("rejects an expired link", async () => {

@@ -77,3 +77,80 @@ export function verifyWebhookSignature(
 export function sha256(input: string): string {
   return createHash("sha256").update(input).digest("hex");
 }
+
+/**
+ * Per-brand webhook signing (lead and revenue webhooks).
+ *
+ * One global secret used to sign for every brand meant that anyone holding it (a salon's web
+ * developer, a store plugin) could post leads and revenue into any other brand just by changing
+ * the brand id in the URL. Each brand now has its own secret, derived from WEBHOOK_SHARED_SECRET
+ * and the brand id, so no database change is needed and the operator can still recompute it
+ * (`pnpm webhook:secret <brandId>`). The signature also covers a timestamp, so a captured
+ * request cannot be replayed outside a short window.
+ *
+ *   X-Webhook-Timestamp: <unix seconds>
+ *   X-Webhook-Signature: sha256=<hex HMAC-SHA256(brandSecret, `${timestamp}.${rawBody}`)>
+ */
+export const WEBHOOK_REPLAY_WINDOW_SECONDS = 300;
+
+export function brandWebhookSecret(masterSecret: string, brandId: string): string {
+  return hmacSha256Hex(masterSecret, `growthos:webhook:brand:${brandId}`);
+}
+
+export function signBrandWebhook(brandSecret: string, timestamp: number, rawBody: string): string {
+  return `sha256=${hmacSha256Hex(brandSecret, `${timestamp}.${rawBody}`)}`;
+}
+
+/**
+ * The old scheme (global secret over the bare body, no timestamp) stays accepted in development
+ * and test so local tooling keeps working. In staging and production it is refused unless
+ * WEBHOOK_ALLOW_LEGACY_SIGNATURE=true is set as a temporary bridge while integrations move over.
+ */
+export function legacyWebhookSignaturesAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  const flag = (env.WEBHOOK_ALLOW_LEGACY_SIGNATURE ?? "").trim().toLowerCase();
+  if (flag === "true") return true;
+  if (flag === "false") return false;
+  return !isProductionLike(env);
+}
+
+export type BrandWebhookVerdict =
+  | { ok: true; scheme: "brand" | "legacy" }
+  | {
+      ok: false;
+      reason: "missing_signature" | "bad_signature" | "stale_timestamp" | "legacy_refused";
+    };
+
+export function verifyBrandWebhook(input: {
+  masterSecret: string;
+  brandId: string;
+  rawBody: string;
+  signature: string | null;
+  timestamp: string | null;
+  allowLegacy: boolean;
+  nowMs?: number;
+}): BrandWebhookVerdict {
+  if (!input.signature) return { ok: false, reason: "missing_signature" };
+  if (input.timestamp === null) {
+    if (!input.allowLegacy) return { ok: false, reason: "legacy_refused" };
+    return verifyWebhookSignature(input.masterSecret, input.rawBody, input.signature)
+      ? { ok: true, scheme: "legacy" }
+      : { ok: false, reason: "bad_signature" };
+  }
+  const ts = Number(input.timestamp);
+  const nowSeconds = Math.floor((input.nowMs ?? Date.now()) / 1000);
+  if (!/^\d{1,12}$/.test(input.timestamp.trim()) || !Number.isSafeInteger(ts))
+    return { ok: false, reason: "stale_timestamp" };
+  if (Math.abs(nowSeconds - ts) > WEBHOOK_REPLAY_WINDOW_SECONDS)
+    return { ok: false, reason: "stale_timestamp" };
+  const expected = signBrandWebhook(
+    brandWebhookSecret(input.masterSecret, input.brandId),
+    ts,
+    input.rawBody,
+  );
+  const provided = input.signature.startsWith("sha256=")
+    ? input.signature
+    : `sha256=${input.signature}`;
+  return safeEqual(provided, expected)
+    ? { ok: true, scheme: "brand" }
+    : { ok: false, reason: "bad_signature" };
+}

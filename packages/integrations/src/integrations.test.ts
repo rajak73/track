@@ -254,3 +254,161 @@ describe("email delivery is claimed only when it can happen", () => {
     ).toBe(false);
   });
 });
+
+describe("billing provider selection", () => {
+  it("uses the mock checkout only outside production-like environments", async () => {
+    const { getBillingProvider, mockBillingAllowed } = await import("./billing");
+    expect(getBillingProvider({ APP_ENV: "development" }).name).toBe("MOCK");
+    expect(getBillingProvider({ APP_ENV: "test" }).name).toBe("MOCK");
+    expect(mockBillingAllowed({ APP_ENV: "development" })).toBe(true);
+
+    for (const env of [
+      { APP_ENV: "production" },
+      { APP_ENV: "staging" },
+      { NODE_ENV: "production" },
+    ]) {
+      const provider = getBillingProvider(env as NodeJS.ProcessEnv);
+      expect(provider.name).toBe("UNCONFIGURED");
+      expect(provider.verifyWebhookSignature("{}", "sig")).toBe(false);
+      await expect(provider.createOrder({ amountInr: 499, receipt: "r" })).rejects.toMatchObject({
+        status: 503,
+        code: "BILLING_NOT_CONFIGURED",
+      });
+      expect(mockBillingAllowed(env as NodeJS.ProcessEnv)).toBe(false);
+    }
+  });
+
+  it("uses Razorpay whenever its keys are present", async () => {
+    const { getBillingProvider } = await import("./billing");
+    const env = { APP_ENV: "production", RAZORPAY_KEY_ID: "rzp_test_x", RAZORPAY_KEY_SECRET: "s" };
+    expect(getBillingProvider(env).name).toBe("RAZORPAY");
+  });
+});
+
+describe("per-brand webhook signatures", () => {
+  const master = "master-webhook-secret-for-tests";
+  const body = '{"name":"Priya","phone":"9876543210"}';
+  const now = Date.UTC(2026, 0, 1, 12, 0, 0);
+  const ts = Math.floor(now / 1000);
+
+  it("accepts a fresh request signed with the brand's own secret", async () => {
+    const { brandWebhookSecret, signBrandWebhook, verifyBrandWebhook } =
+      await import("./security/crypto");
+    const signature = signBrandWebhook(brandWebhookSecret(master, "brand_a"), ts, body);
+    expect(
+      verifyBrandWebhook({
+        masterSecret: master,
+        brandId: "brand_a",
+        rawBody: body,
+        signature,
+        timestamp: String(ts),
+        allowLegacy: false,
+        nowMs: now,
+      }),
+    ).toEqual({ ok: true, scheme: "brand" });
+  });
+
+  it("refuses a signature made for another brand", async () => {
+    const { brandWebhookSecret, signBrandWebhook, verifyBrandWebhook } =
+      await import("./security/crypto");
+    const signature = signBrandWebhook(brandWebhookSecret(master, "brand_a"), ts, body);
+    expect(
+      verifyBrandWebhook({
+        masterSecret: master,
+        brandId: "brand_b",
+        rawBody: body,
+        signature,
+        timestamp: String(ts),
+        allowLegacy: true,
+        nowMs: now,
+      }),
+    ).toEqual({ ok: false, reason: "bad_signature" });
+  });
+
+  it("refuses a replay outside the window and a tampered timestamp", async () => {
+    const {
+      brandWebhookSecret,
+      signBrandWebhook,
+      verifyBrandWebhook,
+      WEBHOOK_REPLAY_WINDOW_SECONDS,
+    } = await import("./security/crypto");
+    const secret = brandWebhookSecret(master, "brand_a");
+    const old = ts - WEBHOOK_REPLAY_WINDOW_SECONDS - 1;
+    const base = {
+      masterSecret: master,
+      brandId: "brand_a",
+      rawBody: body,
+      allowLegacy: true,
+      nowMs: now,
+    };
+    expect(
+      verifyBrandWebhook({
+        ...base,
+        signature: signBrandWebhook(secret, old, body),
+        timestamp: String(old),
+      }),
+    ).toEqual({ ok: false, reason: "stale_timestamp" });
+    // Re-stamping an old capture with a fresh timestamp breaks the signature.
+    expect(
+      verifyBrandWebhook({
+        ...base,
+        signature: signBrandWebhook(secret, old, body),
+        timestamp: String(ts),
+      }),
+    ).toEqual({ ok: false, reason: "bad_signature" });
+    expect(
+      verifyBrandWebhook({ ...base, signature: "sha256=x", timestamp: "not-a-number" }),
+    ).toEqual({ ok: false, reason: "stale_timestamp" });
+  });
+
+  it("accepts the legacy global signature only where allowed", async () => {
+    const { verifyBrandWebhook, legacyWebhookSignaturesAllowed } =
+      await import("./security/crypto");
+    const legacy = `sha256=${hmacSha256Hex(master, body)}`;
+    const base = {
+      masterSecret: master,
+      brandId: "brand_a",
+      rawBody: body,
+      signature: legacy,
+      timestamp: null,
+    };
+    expect(verifyBrandWebhook({ ...base, allowLegacy: true })).toEqual({
+      ok: true,
+      scheme: "legacy",
+    });
+    expect(verifyBrandWebhook({ ...base, allowLegacy: false })).toEqual({
+      ok: false,
+      reason: "legacy_refused",
+    });
+
+    expect(legacyWebhookSignaturesAllowed({ APP_ENV: "development" })).toBe(true);
+    expect(legacyWebhookSignaturesAllowed({ APP_ENV: "production" })).toBe(false);
+    expect(legacyWebhookSignaturesAllowed({ APP_ENV: "staging" })).toBe(false);
+    expect(
+      legacyWebhookSignaturesAllowed({
+        APP_ENV: "production",
+        WEBHOOK_ALLOW_LEGACY_SIGNATURE: "true",
+      }),
+    ).toBe(true);
+    expect(
+      legacyWebhookSignaturesAllowed({
+        APP_ENV: "development",
+        WEBHOOK_ALLOW_LEGACY_SIGNATURE: "false",
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses a missing signature", async () => {
+    const { verifyBrandWebhook } = await import("./security/crypto");
+    expect(
+      verifyBrandWebhook({
+        masterSecret: master,
+        brandId: "brand_a",
+        rawBody: body,
+        signature: null,
+        timestamp: String(ts),
+        allowLegacy: true,
+      }),
+    ).toEqual({ ok: false, reason: "missing_signature" });
+  });
+});

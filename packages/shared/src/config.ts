@@ -450,6 +450,10 @@ export function validateConfig(env: NodeJS.ProcessEnv = process.env): ConfigRepo
         "AI providers are mocked in a production-like environment. Set real keys, or set ALLOW_MOCK_PROVIDERS=true to run visibly degraded on purpose.",
       );
   }
+  if (productionLike && modes.payment === "MOCK")
+    warnings.push(
+      "Razorpay keys are not set, so paid checkout is refused. The mock checkout only runs in development and test.",
+    );
   if (modes.realCustomerEnvAllows && modes.demo)
     blockers.push(
       "REAL_CUSTOMER_MODE and DEMO_MODE are both on: real customer data and demo data would share one deployment.",

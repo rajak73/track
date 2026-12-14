@@ -636,6 +636,16 @@ export function generateMock(task: string, input: Rec): unknown {
             : "en",
       };
     }
+    case "chat": {
+      // The in-app assistant. Without an AI key there is no real answer to give, so the reply
+      // says so plainly instead of failing schema validation and showing a generic error.
+      const asked = str(input.message).slice(0, 120);
+      return {
+        message: `I'm running without an AI provider in this environment, so I can't answer properly yet.${
+          asked ? ` You asked: "${asked}".` : ""
+        } Once an AI key is configured I'll be able to help.`,
+      };
+    }
     default:
       return { ok: true, note: `mock output for ${task}` };
   }
