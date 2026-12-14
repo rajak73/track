@@ -48,6 +48,20 @@ describe("ModelRouter", () => {
     expect(res.generationId).toBe("gen_1");
   });
 
+  it("answers the in-app assistant honestly when no AI provider is configured", async () => {
+    const router = makeRouter([]);
+    const res = await router.runLLM({
+      task: "chat",
+      input: { message: "How do I add a brand?" },
+      system: "s",
+      prompt: "How do I add a brand?",
+      schema: z.object({ message: z.string() }),
+      ctx: { organizationId: "org" },
+    });
+    expect(res.data.message).toMatch(/without an AI provider/);
+    expect(res.data.message).toContain("How do I add a brand?");
+  });
+
   it("produces schema-valid scripts and localizations from the mock", async () => {
     const router = makeRouter([]);
     const script = await router.runLLM({

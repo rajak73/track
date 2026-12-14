@@ -1,11 +1,11 @@
 import { prisma } from "@growthos/db";
 import { createLead, findLeadByContact, assertRealCustomerAllowed } from "@growthos/core";
-import { verifyWebhookSignature } from "@growthos/integrations";
-import { leadWebhookSchema, UnauthorizedError } from "@growthos/shared";
+import { leadWebhookSchema, parseJsonBody } from "@growthos/shared";
 import { enqueueJob } from "@growthos/jobs";
 import { clientIp, ok, rateLimit, withPublic } from "@/lib/api";
+import { assertBrandWebhook } from "@/lib/webhook-auth";
 
-/** Lead form / CRM webhook. Signed with WEBHOOK_SHARED_SECRET (HMAC-SHA256 of raw body). */
+/** Lead form / CRM webhook. Signed with the brand's own webhook secret (see `assertBrandWebhook`). */
 export const POST = withPublic<{ brandId: string }>(async ({ req, params }) => {
   if (!(await rateLimit(`lead-webhook:${clientIp(req)}`, 120)))
     return Response.json(
@@ -13,10 +13,8 @@ export const POST = withPublic<{ brandId: string }>(async ({ req, params }) => {
       { status: 429 },
     );
   const raw = await req.text();
-  const secret = process.env.WEBHOOK_SHARED_SECRET;
-  if (!secret || !verifyWebhookSignature(secret, raw, req.headers.get("x-webhook-signature")))
-    throw new UnauthorizedError("Invalid webhook signature");
-  const body = leadWebhookSchema.parse(JSON.parse(raw));
+  assertBrandWebhook(req, raw, params.brandId);
+  const body = leadWebhookSchema.parse(parseJsonBody(raw));
   const brand = await prisma.brand.findUnique({
     where: { id: params.brandId },
     select: { id: true, organizationId: true },

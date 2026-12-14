@@ -82,9 +82,11 @@ export function RevenueActions({
               them. You do not need any of it to use GrowthOS.
               <br />
               <br />
-              Sign the raw body with HMAC-SHA256 using WEBHOOK_SHARED_SECRET ({webhookSecretHint})
-              and send it as <code>X-Webhook-Signature: sha256=…</code>. Razorpay uses its own
-              signature header on <code>/api/webhooks/razorpay</code>.
+              Each brand has its own signing secret ({webhookSecretHint}); ask your GrowthOS
+              operator for this brand&apos;s. Send <code>X-Webhook-Timestamp</code> (unix seconds)
+              and <code>X-Webhook-Signature: sha256=…</code>, the HMAC-SHA256 of{" "}
+              <code>timestamp.rawBody</code>. Requests more than five minutes old are refused.
+              Razorpay uses its own signature header on <code>/api/webhooks/razorpay</code>.
             </DialogDescription>
           </DialogHeader>
           <pre className="bg-muted overflow-x-auto rounded-lg p-3 text-xs">{`POST ${origin}/api/webhooks/revenue/${brandId}

@@ -269,3 +269,20 @@ describe("the documented staging environment", () => {
     }
   });
 });
+
+describe("billing in production-like environments", () => {
+  it("warns that paid checkout is refused when Razorpay keys are missing", () => {
+    const r = validateConfig(prod);
+    expect(r.warnings.join(" ")).toMatch(/paid checkout is refused/);
+  });
+
+  it("does not warn once Razorpay is configured", () => {
+    const r = validateConfig({
+      ...prod,
+      RAZORPAY_KEY_ID: "rzp_live_x",
+      RAZORPAY_KEY_SECRET: "x",
+      RAZORPAY_WEBHOOK_SECRET: "x",
+    });
+    expect(r.warnings.join(" ")).not.toMatch(/paid checkout is refused/);
+  });
+});

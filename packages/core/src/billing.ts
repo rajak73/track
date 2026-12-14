@@ -1,8 +1,19 @@
 import { prisma, type PlanKey } from "@growthos/db";
-import { getBillingProvider } from "@growthos/integrations";
-import { CREDIT_PACKS, NotFoundError, PLANS, ValidationError } from "@growthos/shared";
-import { getCreditBalance, getPremiumBudget, grantCredits } from "./credits";
+import { getBillingProvider, mockBillingAllowed } from "@growthos/integrations";
+import {
+  AppError,
+  CREDIT_PACKS,
+  ForbiddenError,
+  NotFoundError,
+  PLANS,
+  ValidationError,
+  createLogger,
+  parseJsonBody,
+} from "@growthos/shared";
+import { getCreditBalance, getPremiumBudget, grantCreditsInTransaction } from "./credits";
 import { authorizeOrg } from "./tenancy";
+
+const logger = createLogger("billing");
 
 export async function getBillingOverview(userId: string, organizationId: string) {
   await authorizeOrg(userId, organizationId, "org:read");
@@ -53,10 +64,17 @@ export async function createCheckout(
     if (!pack) throw new ValidationError("Unknown credit pack");
     amountInr = pack.priceInr;
   }
+  const provider = getBillingProvider();
+  // Refuse before writing anything, so an unpayable checkout leaves no orphan order behind.
+  if (amountInr > 0 && !provider.isAvailable())
+    throw new AppError("Payments are not available right now. Please contact support.", {
+      status: 503,
+      code: "BILLING_NOT_CONFIGURED",
+    });
   const order = await prisma.paymentOrder.create({
     data: {
       organizationId,
-      provider: getBillingProvider().name,
+      provider: provider.name,
       kind: input.kind,
       itemKey: input.itemKey,
       amountInr,
@@ -66,7 +84,7 @@ export async function createCheckout(
     await fulfilOrder(order.id, `free:${order.id}`);
     return { order, checkoutUrl: null, free: true as const };
   }
-  const checkout = await getBillingProvider().createOrder({
+  const checkout = await provider.createOrder({
     amountInr,
     receipt: order.id,
     notes: { organizationId, kind: input.kind, itemKey: input.itemKey },
@@ -84,60 +102,80 @@ export async function createCheckout(
   };
 }
 
-/** Idempotent fulfilment (called by mock checkout or verified Razorpay webhook). */
+/**
+ * Idempotent, atomic fulfilment (called by mock checkout, a free plan or a verified Razorpay
+ * webhook).
+ *
+ * Razorpay retries webhooks and can deliver the same event twice at once. The order is claimed
+ * with a conditional update (`status != PAID`) inside one transaction with the subscription change
+ * and the credit grant: a concurrent duplicate waits on the row lock, then finds it already PAID
+ * and does nothing. A failure anywhere rolls the whole fulfilment back, so an order is never
+ * marked PAID without its credits, nor credited twice.
+ */
 export async function fulfilOrder(orderId: string, paymentRef: string) {
   const order = await prisma.paymentOrder.findUnique({ where: { id: orderId } });
   if (!order) throw new NotFoundError("Order not found");
   if (order.status === "PAID") return order;
-  if (order.kind === "PLAN") {
-    const plan = PLANS[order.itemKey as PlanKey];
-    const periodEnd = new Date();
-    periodEnd.setMonth(periodEnd.getMonth() + 1);
-    await prisma.subscription.upsert({
-      where: { organizationId: order.organizationId },
-      update: {
-        plan: plan.key,
-        status: "ACTIVE",
-        provider: order.provider,
-        externalId: paymentRef,
-        // The period is NOT restarted here (§34). Moving currentPeriodStart forward made every
-        // credit pack bought earlier in the month look as though it had never been paid for.
-        currentPeriodEnd: periodEnd,
-        creditsPerPeriod: plan.creditsPerMonth,
-        premiumSecondsPerPeriod: plan.premiumSecondsPerMonth,
-      },
-      create: {
+
+  const fulfilled = await prisma.$transaction(async (tx) => {
+    const claim = await tx.paymentOrder.updateMany({
+      where: { id: orderId, status: { not: "PAID" } },
+      data: { status: "PAID", paidAt: new Date() },
+    });
+    if (claim.count === 0) return false; // a concurrent delivery got here first
+
+    if (order.kind === "PLAN") {
+      const plan = PLANS[order.itemKey as PlanKey];
+      if (!plan) throw new AppError(`Order ${order.id} names an unknown plan`, { status: 500 });
+      const periodEnd = new Date();
+      periodEnd.setMonth(periodEnd.getMonth() + 1);
+      await tx.subscription.upsert({
+        where: { organizationId: order.organizationId },
+        update: {
+          plan: plan.key,
+          status: "ACTIVE",
+          provider: order.provider,
+          externalId: paymentRef,
+          // The period is NOT restarted here (§34). Moving currentPeriodStart forward made every
+          // credit pack bought earlier in the month look as though it had never been paid for.
+          currentPeriodEnd: periodEnd,
+          creditsPerPeriod: plan.creditsPerMonth,
+          premiumSecondsPerPeriod: plan.premiumSecondsPerMonth,
+        },
+        create: {
+          organizationId: order.organizationId,
+          plan: plan.key,
+          status: "ACTIVE",
+          provider: order.provider,
+          externalId: paymentRef,
+          currentPeriodEnd: periodEnd,
+          creditsPerPeriod: plan.creditsPerMonth,
+          premiumSecondsPerPeriod: plan.premiumSecondsPerMonth,
+        },
+      });
+      await grantCreditsInTransaction(tx, {
         organizationId: order.organizationId,
-        plan: plan.key,
-        status: "ACTIVE",
-        provider: order.provider,
-        externalId: paymentRef,
-        currentPeriodEnd: periodEnd,
-        creditsPerPeriod: plan.creditsPerMonth,
-        premiumSecondsPerPeriod: plan.premiumSecondsPerMonth,
-      },
-    });
-    await grantCredits({
-      organizationId: order.organizationId,
-      credits: plan.creditsPerMonth,
-      reason: "PLAN_GRANT",
-      description: `${plan.name} plan credits`,
-      referenceKey: `order:${order.id}`,
-    });
-  } else {
-    const pack = CREDIT_PACKS.find((p) => p.key === order.itemKey)!;
-    await grantCredits({
-      organizationId: order.organizationId,
-      credits: pack.credits,
-      reason: "PURCHASE",
-      description: `${pack.credits} credit pack`,
-      referenceKey: `order:${order.id}`,
-    });
-  }
-  return prisma.paymentOrder.update({
-    where: { id: orderId },
-    data: { status: "PAID", paidAt: new Date() },
+        credits: plan.creditsPerMonth,
+        reason: "PLAN_GRANT",
+        description: `${plan.name} plan credits`,
+        referenceKey: `order:${order.id}`,
+      });
+    } else {
+      const pack = CREDIT_PACKS.find((p) => p.key === order.itemKey);
+      if (!pack)
+        throw new AppError(`Order ${order.id} names an unknown credit pack`, { status: 500 });
+      await grantCreditsInTransaction(tx, {
+        organizationId: order.organizationId,
+        credits: pack.credits,
+        reason: "PURCHASE",
+        description: `${pack.credits} credit pack`,
+        referenceKey: `order:${order.id}`,
+      });
+    }
+    return true;
   });
+  if (!fulfilled) logger.info("order already fulfilled by a concurrent delivery", { orderId });
+  return prisma.paymentOrder.findUniqueOrThrow({ where: { id: orderId } });
 }
 
 /** Mock checkout completion (DEMO/without Razorpay). Requires billing permission on the org. */
@@ -145,6 +183,11 @@ export async function completeMockCheckout(userId: string, orderId: string) {
   const order = await prisma.paymentOrder.findUnique({ where: { id: orderId } });
   if (!order) throw new NotFoundError("Order not found");
   await authorizeOrg(userId, order.organizationId, "org:billing");
+  // The mock checkout grants paid plans and credits for nothing. It exists for local development
+  // and tests only; a staging or production deployment must never honour it, whatever provider
+  // an order was created under.
+  if (!mockBillingAllowed())
+    throw new ForbiddenError("Mock checkout is disabled in this environment");
   if (order.provider !== "MOCK") throw new ValidationError("Order is not a mock order");
   return fulfilOrder(orderId, `mock_pay_${Date.now()}`);
 }
@@ -155,7 +198,7 @@ export async function handleRazorpayWebhook(rawBody: string, signature: string |
   if (provider.name !== "RAZORPAY") throw new ValidationError("Razorpay not configured");
   if (!provider.verifyWebhookSignature(rawBody, signature))
     throw new ValidationError("Invalid signature");
-  const payload = JSON.parse(rawBody) as {
+  const payload = parseJsonBody(rawBody) as {
     event: string;
     payload?: { payment?: { entity?: { id: string; order_id: string } } };
   };

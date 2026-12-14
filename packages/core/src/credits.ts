@@ -69,25 +69,33 @@ export async function consumeCredits(input: {
   });
 }
 
-export async function grantCredits(input: {
+export interface GrantCreditsInput {
   organizationId: string;
   credits: number;
   reason: "PLAN_GRANT" | "PURCHASE" | "ADJUSTMENT" | "REFUND";
   description: string;
   referenceKey?: string;
   contentItemId?: string;
-}) {
-  return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.organizationId}))`;
-    return appendEntry(tx, {
-      organizationId: input.organizationId,
-      delta: input.credits,
-      reason: input.reason,
-      description: input.description,
-      referenceKey: input.referenceKey,
-      contentItemId: input.contentItemId,
-    });
+}
+
+/** Grant inside a caller's transaction, so the grant commits or rolls back with the caller. */
+export async function grantCreditsInTransaction(
+  tx: Prisma.TransactionClient,
+  input: GrantCreditsInput,
+) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.organizationId}))`;
+  return appendEntry(tx, {
+    organizationId: input.organizationId,
+    delta: input.credits,
+    reason: input.reason,
+    description: input.description,
+    referenceKey: input.referenceKey,
+    contentItemId: input.contentItemId,
   });
+}
+
+export async function grantCredits(input: GrantCreditsInput) {
+  return prisma.$transaction((tx) => grantCreditsInTransaction(tx, input));
 }
 
 export async function assertCredits(organizationId: string, required: number) {

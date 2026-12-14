@@ -6,10 +6,10 @@ import {
   recordRevenue,
   assertRealCustomerAllowed,
 } from "@growthos/core";
-import { verifyWebhookSignature } from "@growthos/integrations";
-import { revenueWebhookSchema, UnauthorizedError } from "@growthos/shared";
+import { revenueWebhookSchema, parseJsonBody } from "@growthos/shared";
 import { enqueueJob } from "@growthos/jobs";
 import { clientIp, ok, rateLimit, withPublic } from "@/lib/api";
+import { assertBrandWebhook } from "@/lib/webhook-auth";
 
 /** Generic commerce webhook (Shopify/WooCommerce/custom map onto this shape). Idempotent on externalId. */
 export const POST = withPublic<{ brandId: string }>(async ({ req, params }) => {
@@ -19,10 +19,8 @@ export const POST = withPublic<{ brandId: string }>(async ({ req, params }) => {
       { status: 429 },
     );
   const raw = await req.text();
-  const secret = process.env.WEBHOOK_SHARED_SECRET;
-  if (!secret || !verifyWebhookSignature(secret, raw, req.headers.get("x-webhook-signature")))
-    throw new UnauthorizedError("Invalid webhook signature");
-  const body = revenueWebhookSchema.parse(JSON.parse(raw));
+  assertBrandWebhook(req, raw, params.brandId);
+  const body = revenueWebhookSchema.parse(parseJsonBody(raw));
   const brand = await prisma.brand.findUnique({
     where: { id: params.brandId },
     select: { id: true, organizationId: true },

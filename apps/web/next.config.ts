@@ -24,7 +24,6 @@ const nextConfig: NextConfig = {
   },
   images: { remotePatterns: [] },
   typescript: { ignoreBuildErrors: false },
-  eslint: { ignoreDuringBuilds: true },
   output: "standalone",
   outputFileTracingRoot: new URL("../../", import.meta.url).pathname,
   // Next traces JavaScript imports, so ffmpeg-static's index.js is bundled but the 45 MB binary it

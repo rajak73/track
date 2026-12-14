@@ -1,3 +1,4 @@
+import { AppError, isProductionLike } from "@growthos/shared";
 import { hmacSha256Hex, safeEqual } from "../security/crypto";
 
 export interface CheckoutOrder {
@@ -102,7 +103,44 @@ export class RazorpayBillingProvider implements BillingProvider {
   }
 }
 
-export function getBillingProvider(): BillingProvider {
-  const rz = new RazorpayBillingProvider();
-  return rz.isAvailable() ? rz : new MockBillingProvider();
+/**
+ * Staging/production without Razorpay keys. Paid checkout is refused outright: the mock provider
+ * would otherwise hand out paid plans and credits to anyone who clicks "complete payment".
+ */
+export class UnconfiguredBillingProvider implements BillingProvider {
+  readonly name = "UNCONFIGURED";
+  isAvailable(): boolean {
+    return false;
+  }
+  async createOrder(): Promise<CheckoutOrder> {
+    throw new AppError("Payments are not available right now. Please contact support.", {
+      status: 503,
+      code: "BILLING_NOT_CONFIGURED",
+    });
+  }
+  verifyWebhookSignature(): boolean {
+    return false;
+  }
+  verifyPaymentSignature(): boolean {
+    return false;
+  }
+}
+
+/**
+ * Razorpay when its keys are set. Otherwise the mock checkout, but only in development and test:
+ * a production-like environment without keys gets a provider that refuses paid orders.
+ */
+export function getBillingProvider(env: NodeJS.ProcessEnv = process.env): BillingProvider {
+  const rz = new RazorpayBillingProvider(
+    env.RAZORPAY_KEY_ID,
+    env.RAZORPAY_KEY_SECRET,
+    env.RAZORPAY_WEBHOOK_SECRET,
+  );
+  if (rz.isAvailable()) return rz;
+  return isProductionLike(env) ? new UnconfiguredBillingProvider() : new MockBillingProvider();
+}
+
+/** Whether the mock checkout may be completed in this environment. */
+export function mockBillingAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  return !isProductionLike(env);
 }

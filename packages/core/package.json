@@ -19,7 +19,7 @@
     "bcryptjs": "^3.0.3",
     "date-fns": "^4.4.0",
     "@date-fns/tz": "^1.5.0",
-    "zod": "^4.5.4"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "tsx": "^4.23.13",

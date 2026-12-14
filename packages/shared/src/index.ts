@@ -14,5 +14,7 @@ export * from "./reel-architecture";
 export * from "./salon";
 export * from "./creator";
 export * from "./env-guards";
+export * from "./client-ip";
+export * from "./json-body";
 export * from "./config";
 export * from "./observability";

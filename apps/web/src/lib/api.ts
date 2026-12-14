@@ -3,6 +3,7 @@ import { ZodError, type ZodType } from "zod";
 import {
   AppError,
   CORRELATION_HEADER,
+  clientIpFromHeaders,
   correlationIdFrom,
   createLogger,
   type LogContext,
@@ -156,10 +157,7 @@ export async function rateLimit(key: string, limit = 60, windowMs = 60_000): Pro
   return result.allowed;
 }
 
+/** Client address as written by our trusted proxy (see `clientIpFromHeaders`). */
 export function clientIp(req: NextRequest): string {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    req.headers.get("x-real-ip") ??
-    "local"
-  );
+  return clientIpFromHeaders(req.headers);
 }

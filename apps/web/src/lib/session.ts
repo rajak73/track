@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { prisma } from "@growthos/db";
-import { listBrandsForUser, listUserOrganizations } from "@growthos/core";
+import { listBrandsForUser, listUserOrganizations, sessionMatchesPassword } from "@growthos/core";
 import { UnauthorizedError } from "@growthos/shared";
 import { auth } from "./auth";
 
@@ -17,10 +17,24 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;
-  return prisma.user.findUnique({
+  const row = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, email: true, name: true, image: true, isSuperAdmin: true },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      image: true,
+      isSuperAdmin: true,
+      passwordHash: true,
+    },
   });
+  if (!row) return null;
+  // A session opened before the latest password change (e.g. a reset after a suspected
+  // compromise) is no longer valid. This also retires sessions issued before the marker existed.
+  if (!sessionMatchesPassword((session.user as { pwf?: unknown }).pwf, row.passwordHash))
+    return null;
+  const { passwordHash: _omit, ...user } = row;
+  return user;
 });
 
 export async function requireUser(): Promise<SessionUser> {

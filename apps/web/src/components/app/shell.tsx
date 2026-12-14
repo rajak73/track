@@ -381,7 +381,7 @@ export function AppShell({
         </header>
         <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
       </div>
-      <Chatbot user={user} orgs={orgs} brands={brands} />
+      <Chatbot user={user} />
     </div>
   );
 }
