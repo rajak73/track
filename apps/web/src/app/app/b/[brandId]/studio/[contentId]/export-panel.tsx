@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Copy, Download, ExternalLink, Send, Clock } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Send, Share2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
@@ -56,6 +56,7 @@ export function ExportPanel({
   const [copied, setCopied] = useState<string | null>(null);
   const [markOpen, setMarkOpen] = useState(false);
   const [form, setForm] = useState({ platform: "INSTAGRAM", postUrl: "" });
+  const [file, setFile] = useState<File | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -78,6 +79,31 @@ export function ExportPanel({
       toast.success("Copied");
     } catch {
       toast.error("Could not copy — select the text manually");
+    }
+  }
+
+  /** One tap from the phone's share sheet into Instagram or WhatsApp. */
+  async function share(url: string, caption: string) {
+    // Instagram drops text that comes with a shared file, so the caption also goes on the clipboard.
+    void navigator.clipboard.writeText(caption).catch(() => undefined);
+    setBusy("share");
+    try {
+      let shared = file;
+      if (!shared) {
+        const blob = await (await fetch(url)).blob();
+        shared = new File([blob], `post.${blob.type.split("/")[1] ?? "mp4"}`, { type: blob.type });
+        setFile(shared);
+      }
+      if (!navigator.canShare({ files: [shared] })) throw new Error("Cannot share this file");
+      await navigator.share({ files: [shared], text: caption });
+      toast.success("Caption copied. Paste it when you post.");
+    } catch (e) {
+      const name = e instanceof DOMException ? e.name : "";
+      // Fetching the file can outlast the tap that allowed sharing; the next tap is instant.
+      if (name === "NotAllowedError") toast("Your post is ready. Tap Share again.");
+      else if (name !== "AbortError") toast.error("Could not share. Download it instead.");
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -114,6 +140,7 @@ export function ExportPanel({
     return <Card className="text-muted-foreground p-4 text-sm">Preparing export package…</Card>;
 
   const video = pkg.media.find((m) => m.kind === "VIDEO") ?? pkg.media[0];
+  const canShare = typeof navigator.canShare === "function";
 
   return (
     <Card className="p-4" data-testid="export-panel">
@@ -127,8 +154,23 @@ export function ExportPanel({
       </p>
 
       <div className="mt-3 space-y-2">
+        {video && canShare ? (
+          <Button
+            className="w-full"
+            onClick={() => share(video.url, pkg.captionWithLink)}
+            loading={busy === "share"}
+            data-testid="share-post"
+          >
+            <Share2 /> Share to Instagram or WhatsApp
+          </Button>
+        ) : null}
         {video ? (
-          <Button asChild className="w-full" data-testid="download-reel">
+          <Button
+            asChild
+            variant={canShare ? "outline" : "default"}
+            className="w-full"
+            data-testid="download-reel"
+          >
             <a href={video.url} download>
               <Download /> Download Reel
             </a>
