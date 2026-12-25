@@ -1,6 +1,7 @@
 import { getBillingOverview, getCreditLedger } from "@growthos/core";
 import { requireUser, getWorkspaceContext } from "@/lib/session";
 import { redirect } from "next/navigation";
+import Script from "next/script";
 import { PageHeader } from "@/components/app/page-header";
 import { StatCard } from "@/components/app/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,8 +30,12 @@ export default async function BillingPage() {
     getCreditLedger(org.id, 40),
   ]);
   const canBill = can(org.role, "org:billing");
+  const canPay = canBill && b.provider !== "UNCONFIGURED";
   return (
     <div>
+      {b.provider === "RAZORPAY" ? (
+        <Script src="https://checkout.razorpay.com/v1/checkout.js" />
+      ) : null}
       <PageHeader
         title="Billing & credits"
         description={`Platform subscription + generation credits. 1 credit ≈ ₹5. Provider: ${b.provider === "RAZORPAY" ? "Razorpay" : b.provider === "UNCONFIGURED" ? "not configured, so paid checkout is unavailable" : "Mock checkout (Razorpay keys not set)"}.`}
@@ -67,14 +72,14 @@ export default async function BillingPage() {
             plan={p}
             current={p.key === b.plan.key}
             orgId={org.id}
-            canBill={canBill}
+            canBill={p.priceInrMonthly === 0 ? canBill : canPay}
           />
         ))}
       </div>
       <h2 className="mb-3 mt-8 text-lg font-semibold">Credit packs</h2>
       <div className="flex flex-wrap gap-3">
         {b.packs.map((p) => (
-          <PackButton key={p.key} pack={p} orgId={org.id} canBill={canBill} />
+          <PackButton key={p.key} pack={p} orgId={org.id} canBill={canPay} />
         ))}
       </div>
       <div className="mt-8 grid gap-6 lg:grid-cols-2">

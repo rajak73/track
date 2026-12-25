@@ -268,7 +268,7 @@ Every integration has a **real adapter** and a **mock adapter** behind the same 
 | Trend sources | YouTube Data API (mostPopular IN), user-submitted URLs (oEmbed), competitor watchlist | Curated `ManualTrendProvider` (24 Indian trends). Licensed/Meta providers are stubs marked unavailable. |
 | Publishing | Instagram Graph (container → publish → insights), YouTube Data API (resumable upload) | `MockPublisher` with UPLOADING→PROCESSING→PUBLISHED, `[fail-once]` / `[fail-always]` hooks, growth-curve metrics |
 | WhatsApp | Cloud API (send text/buttons, signed webhook, inbound parsing) | Stores outbound/inbound, "Simulate reply" in Integrations |
-| Billing | Razorpay orders + webhook signature | `/app/billing/mock-checkout` |
+| Billing | Razorpay orders, Checkout (UPI/cards) with payment-signature check, webhook as backstop | `/app/billing/mock-checkout` |
 | Storage | S3 / Cloudflare R2 | Local disk + `/media/*` route |
 | Brand sources | Website (cheerio), Instagram handle | Shopify / WooCommerce / Google Business Profile / WhatsApp catalog / PDF adapters are registered but require credentials |
 | Commerce webhooks | `POST /api/webhooks/revenue/:brandId`, `/leads/:brandId` (per-brand HMAC + timestamp), `/razorpay`, `/whatsapp` | — |
