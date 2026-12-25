@@ -153,13 +153,16 @@ export async function fulfilOrder(orderId: string, paymentRef: string) {
           premiumSecondsPerPeriod: plan.premiumSecondsPerMonth,
         },
       });
-      await grantCreditsInTransaction(tx, {
-        organizationId: order.organizationId,
-        credits: plan.creditsPerMonth,
-        reason: "PLAN_GRANT",
-        description: `${plan.name} plan credits`,
-        referenceKey: `order:${order.id}`,
-      });
+      // A free plan's credits are a monthly allowance, not something bought: switching between
+      // the free plans must not hand them out again on every click.
+      if (order.amountInr > 0)
+        await grantCreditsInTransaction(tx, {
+          organizationId: order.organizationId,
+          credits: plan.creditsPerMonth,
+          reason: "PLAN_GRANT",
+          description: `${plan.name} plan credits`,
+          referenceKey: `order:${order.id}`,
+        });
     } else {
       const pack = CREDIT_PACKS.find((p) => p.key === order.itemKey);
       if (!pack)
