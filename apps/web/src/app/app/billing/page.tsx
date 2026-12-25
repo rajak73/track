@@ -39,7 +39,7 @@ export default async function BillingPage() {
         <StatCard
           label="Current plan"
           value={b.plan.name}
-          hint={`${formatInr(b.plan.priceInrMonthly)}/month · renews ${formatDateTime(b.subscription?.currentPeriodEnd)}`}
+          hint={`${formatInr(b.plan.priceInrMonthly)}/month · ${b.plan.priceInrMonthly ? "paid until" : "renews"} ${formatDateTime(b.subscription?.currentPeriodEnd)}`}
         />
         <StatCard
           label="Credit balance"

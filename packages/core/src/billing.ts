@@ -8,6 +8,7 @@ import {
   PLANS,
   ValidationError,
   createLogger,
+  defaultPlanFor,
   parseJsonBody,
 } from "@growthos/shared";
 import { getCreditBalance, getPremiumBudget, grantCreditsInTransaction } from "./credits";
@@ -225,4 +226,45 @@ export async function changePlanDirect(organizationId: string, plan: PlanKey) {
       currentPeriodEnd: periodEnd,
     },
   });
+}
+
+/**
+ * Starts the next period, with its credits, for every subscription whose period has ended. Nothing
+ * charges again yet, so a paid plan that ends drops to the free plan of its mode instead of running
+ * on unpaid. Demo workspaces keep their seeded plan.
+ */
+export async function renewSubscriptions(now = new Date()) {
+  const due = await prisma.subscription.findMany({
+    where: { currentPeriodEnd: { lte: now }, organization: { isDemo: false } },
+  });
+  let renewed = 0;
+  for (const sub of due) {
+    const current = PLANS[sub.plan];
+    const plan = current.priceInrMonthly > 0 ? PLANS[defaultPlanFor(current.mode)] : current;
+    const periodEnd = new Date(now);
+    periodEnd.setMonth(periodEnd.getMonth() + 1);
+    renewed += await prisma.$transaction(async (tx) => {
+      // Claimed on the period being closed, so overlapping runs renew it once.
+      const claim = await tx.subscription.updateMany({
+        where: { id: sub.id, currentPeriodEnd: sub.currentPeriodEnd },
+        data: {
+          plan: plan.key,
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          creditsPerPeriod: plan.creditsPerMonth,
+          premiumSecondsPerPeriod: plan.premiumSecondsPerMonth,
+        },
+      });
+      if (!claim.count) return 0;
+      await grantCreditsInTransaction(tx, {
+        organizationId: sub.organizationId,
+        credits: plan.creditsPerMonth,
+        reason: "PLAN_GRANT",
+        description: `${plan.name} plan credits`,
+        referenceKey: `renewal:${sub.id}:${sub.currentPeriodEnd.toISOString()}`,
+      });
+      return 1;
+    });
+  }
+  return renewed;
 }
