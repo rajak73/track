@@ -1530,7 +1530,7 @@ model WebhookEvent {
   createdAt      DateTime  @default(now())
   brand          Brand?    @relation(fields: [brandId], references: [id], onDelete: SetNull)
 
-  @@unique([source, externalId])
+  @@unique([brandId, source, externalId])
 }
 
 model IdentityConsent {
