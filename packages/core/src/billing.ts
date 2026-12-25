@@ -103,8 +103,8 @@ export async function createCheckout(
 }
 
 /**
- * Idempotent, atomic fulfilment (called by mock checkout, a free plan or a verified Razorpay
- * webhook).
+ * Idempotent, atomic fulfilment (called by mock checkout, a free plan, or a verified Razorpay
+ * checkout callback or webhook).
  *
  * Razorpay retries webhooks and can deliver the same event twice at once. The order is claimed
  * with a conditional update (`status != PAID`) inside one transaction with the subscription change
@@ -212,6 +212,22 @@ export async function handleRazorpayWebhook(rawBody: string, signature: string |
   if (!order) return { handled: false };
   await fulfilOrder(order.id, p.id);
   return { handled: true };
+}
+
+/** Razorpay Checkout's success callback. Fulfils at once instead of waiting for the webhook. */
+export async function confirmRazorpayPayment(
+  userId: string,
+  input: { orderId: string; paymentId: string; signature: string },
+) {
+  const provider = getBillingProvider();
+  if (provider.name !== "RAZORPAY" || !provider.verifyPaymentSignature(input))
+    throw new ValidationError("Payment could not be verified");
+  const order = await prisma.paymentOrder.findFirst({
+    where: { provider: "RAZORPAY", externalId: input.orderId },
+  });
+  if (!order) throw new NotFoundError("Order not found");
+  await authorizeOrg(userId, order.organizationId, "org:billing");
+  return fulfilOrder(order.id, input.paymentId);
 }
 
 export async function changePlanDirect(organizationId: string, plan: PlanKey) {

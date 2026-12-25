@@ -10,23 +10,49 @@ import { api } from "@/lib/fetcher";
 import { formatInr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+declare global {
+  interface Window {
+    /** Razorpay Checkout, loaded by the billing page when Razorpay is the provider. */
+    Razorpay?: new (options: object) => { open(): void };
+  }
+}
+
 async function checkout(
   orgId: string,
   kind: "PLAN" | "CREDIT_PACK",
   itemKey: string,
   router: ReturnType<typeof useRouter>,
 ) {
-  const r = await api<{ checkoutUrl: string | null; free: boolean; order: { id: string } }>(
-    `/api/organizations/${orgId}/billing/checkout`,
-    { method: "POST", json: { kind, itemKey } },
-  );
+  const r = await api<{
+    free: boolean;
+    checkoutUrl: string | null;
+    keyId?: string | null;
+    externalOrderId?: string;
+    order: { amountInr: number };
+  }>(`/api/organizations/${orgId}/billing/checkout`, { method: "POST", json: { kind, itemKey } });
   if (r.free) {
     toast.success("Plan updated");
     router.refresh();
     return;
   }
-  if (r.checkoutUrl) router.push(r.checkoutUrl);
-  else toast.error("Checkout unavailable");
+  if (r.checkoutUrl) return router.push(r.checkoutUrl);
+  if (!r.keyId || !window.Razorpay)
+    throw new Error("Payment could not start. Refresh the page and try again.");
+  new window.Razorpay({
+    key: r.keyId,
+    order_id: r.externalOrderId,
+    amount: r.order.amountInr * 100,
+    currency: "INR",
+    name: "GrowthOS",
+    handler: (payment: object) =>
+      api("/api/billing/confirm", { method: "POST", json: payment })
+        .then(() => toast.success("Payment received"))
+        // The signed webhook fulfils the order anyway; only the instant update is lost.
+        .catch(() =>
+          toast.success("Payment received", { description: "Your plan updates shortly." }),
+        )
+        .finally(() => router.refresh()),
+  }).open();
 }
 
 export function PlanCard({

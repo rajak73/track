@@ -4,6 +4,7 @@ import { hmacSha256Hex } from "@growthos/integrations";
 import { createFixture, type Fixture } from "./test-helpers";
 import {
   completeMockCheckout,
+  confirmRazorpayPayment,
   createCheckout,
   fulfilOrder,
   handleRazorpayWebhook,
@@ -104,6 +105,35 @@ describe("billing hardening", () => {
     expect(
       (await prisma.subscription.findUniqueOrThrow({ where: { organizationId: f.orgId } })).plan,
     ).toBe("FREE");
+  });
+
+  it("fulfils a Razorpay order from its checkout callback only when the signature verifies", async () => {
+    process.env.RAZORPAY_KEY_ID = "rzp_test_itest";
+    process.env.RAZORPAY_KEY_SECRET = "itest-key-secret";
+    const order = await prisma.paymentOrder.create({
+      data: {
+        organizationId: f.orgId,
+        provider: "RAZORPAY",
+        kind: "CREDIT_PACK",
+        itemKey: "PACK_100",
+        amountInr: 499,
+        externalId: "order_itest_cb",
+      },
+    });
+    const before = await getCreditBalance(f.orgId);
+    const payment = { orderId: "order_itest_cb", paymentId: "pay_itest_cb" };
+
+    await expect(
+      confirmRazorpayPayment(f.ownerId, { ...payment, signature: "forged" }),
+    ).rejects.toMatchObject({ code: "VALIDATION" });
+    expect(await getCreditBalance(f.orgId)).toBe(before);
+
+    const signature = hmacSha256Hex("itest-key-secret", "order_itest_cb|pay_itest_cb");
+    const paid = await confirmRazorpayPayment(f.ownerId, { ...payment, signature });
+    expect(paid).toMatchObject({ id: order.id, status: "PAID" });
+    // The webhook for the same payment arriving afterwards changes nothing.
+    await fulfilOrder(order.id, payment.paymentId);
+    expect(await getCreditBalance(f.orgId)).toBe(before + 100);
   });
 
   it("answers a correctly signed but malformed webhook with a 400", async () => {
