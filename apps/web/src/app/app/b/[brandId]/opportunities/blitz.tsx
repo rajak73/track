@@ -192,7 +192,7 @@ export function Blitz({
   }
 
   function onPointerDown(e: React.PointerEvent) {
-    if (!canDecide) return;
+    if (!canDecide || busy) return;
     startRef.current = { x: e.clientX, y: e.clientY };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   }

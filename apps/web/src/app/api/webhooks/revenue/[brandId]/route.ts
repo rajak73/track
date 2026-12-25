@@ -31,7 +31,13 @@ export const POST = withPublic<{ brandId: string }>(async ({ req, params }) => {
       { status: 404 },
     );
   const dup = await prisma.webhookEvent.findUnique({
-    where: { source_externalId: { source: "REVENUE_WEBHOOK", externalId: body.externalId } },
+    where: {
+      brandId_source_externalId: {
+        brandId: brand.id,
+        source: "REVENUE_WEBHOOK",
+        externalId: body.externalId,
+      },
+    },
   });
   if (dup) return ok({ duplicate: true });
   // A webhook is an unauthenticated public entry point carrying a real person's contact details

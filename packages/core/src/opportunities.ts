@@ -344,10 +344,10 @@ export async function decideOpportunity(
     EDIT: "EDIT_REQUESTED",
     SAVE: "SAVED",
   };
-  const data: Prisma.ContentOpportunityUpdateInput = {
+  const data: Prisma.ContentOpportunityUncheckedUpdateManyInput = {
     status: statusMap[input.decision],
     decidedAt: new Date(),
-    decidedBy: { connect: { id: userId } },
+    decidedById: userId,
     decisionNote: input.note ?? null,
     rejectionReason: input.decision === "REJECT" ? (input.rejectionReason ?? "OTHER") : null,
   };
@@ -359,9 +359,18 @@ export async function decideOpportunity(
     if (input.edits.cta) data.cta = input.edits.cta;
     if (input.decision === "EDIT") data.status = "APPROVED"; // edited + approved in one step
   }
-  return prisma.contentOpportunity.update({
-    where: { id: opportunityId },
+  // Once generation has started the decision is final: a repeated Approve leaves the row alone, so
+  // the caller queues nothing. Two taps that both arrive before it starts are settled by the claim
+  // in generatePreview.
+  await prisma.contentOpportunity.updateMany({
+    where: {
+      id: opportunityId,
+      status: { notIn: ["GENERATING", "GENERATED", "SCHEDULED", "PUBLISHED"] },
+    },
     data,
+  });
+  return prisma.contentOpportunity.findUniqueOrThrow({
+    where: { id: opportunityId },
     include: { trend: true },
   });
 }
