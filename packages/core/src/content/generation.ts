@@ -14,6 +14,7 @@ import {
 } from "@growthos/rendering";
 import {
   CONTENT_FORMAT_META,
+  ConflictError,
   NotFoundError,
   randomCode,
   ValidationError,
@@ -120,7 +121,7 @@ async function withOpportunityRollback<T>(
     await prisma.contentOpportunity
       .update({
         where: { id: opportunityId },
-        data: { status: previousStatus === "GENERATING" ? "APPROVED" : previousStatus },
+        data: { status: previousStatus },
       })
       .catch(() => undefined);
     throw err;
@@ -138,10 +139,21 @@ export async function generatePreview(opportunityId: string, opts: { userId?: st
   });
   if (!["APPROVED", "EDIT_REQUESTED", "GENERATING"].includes(opp.status))
     throw new ValidationError(`Opportunity is ${opp.status}; approve it first`);
-  await prisma.contentOpportunity.update({
-    where: { id: opportunityId },
+  // Claimed in one conditional update: of two runs racing for the same idea, only one generates
+  // and charges. A failure after the claim puts the status back, so the idea stays retryable (§52).
+  const claim = await prisma.contentOpportunity.updateMany({
+    where: { id: opportunityId, status: { in: ["APPROVED", "EDIT_REQUESTED"] } },
     data: { status: "GENERATING" },
   });
+  if (!claim.count) throw new ConflictError("A preview for this idea is already being generated");
+  return withOpportunityRollback(opportunityId, opp.status, () => buildPreview(opp, opts));
+}
+
+async function buildPreview(
+  opp: Prisma.ContentOpportunityGetPayload<{ include: { trend: true } }>,
+  opts: { userId?: string },
+) {
+  const opportunityId = opp.id;
   const style = await brandStyle(opp.brandId);
   const format = opp.format as ContentFormat;
   let item = await prisma.contentItem.findFirst({ where: { opportunityId, brandId: opp.brandId } });
@@ -172,45 +184,41 @@ export async function generatePreview(opportunityId: string, opts: { userId?: st
     brandId: opp.brandId,
     contentItemId: item.id,
   };
-  // A failed generation must leave the opportunity retryable. Without this the row stays in
-  // GENERATING forever and the user has no way back to it (§52).
-  const script = await withOpportunityRollback(opportunityId, opp.status, () =>
-    getRouter().runLLM({
-      task: "script_generate",
-      input: {
-        brain: style.brainInput,
-        opportunity: {
-          title: opp.title,
-          hook: opp.hook,
-          concept: opp.concept,
-          format,
-          cta: opp.cta,
-          language: opp.language,
-          audience: opp.targetAudience,
-        },
-        sceneCount,
+  const script = await getRouter().runLLM({
+    task: "script_generate",
+    input: {
+      brain: style.brainInput,
+      opportunity: {
+        title: opp.title,
+        hook: opp.hook,
+        concept: opp.concept,
+        format,
+        cta: opp.cta,
+        language: opp.language,
+        audience: opp.targetAudience,
       },
-      system: `You write short-form social scripts for Indian brands. Language: ${opp.language}. Respect banned words and brand voice. Return JSON: hook, caption (with line breaks + 1 CTA), script (array of ${sceneCount} scenes: index, durationSec (2-6), onScreenText (≤ 12 words), voiceover (spoken line), visual (shot description)), cta, hashtags (6-10, no spaces).`,
-      prompt: JSON.stringify({
-        brand: style.brainInput,
-        opportunity: {
-          title: opp.title,
-          hook: opp.hook,
-          concept: opp.concept,
-          cta: opp.cta,
-          audience: opp.targetAudience,
-          format,
-          objective: opp.objective,
-        },
-        trend: opp.trend
-          ? { title: opp.trend.title, hook: opp.trend.hook, audio: opp.trend.audio }
-          : null,
-      }),
-      schema: scriptOutput,
-      ctx,
-      minCredits: 1,
+      sceneCount,
+    },
+    system: `You write short-form social scripts for Indian brands. Language: ${opp.language}. Respect banned words and brand voice. Return JSON: hook, caption (with line breaks + 1 CTA), script (array of ${sceneCount} scenes: index, durationSec (2-6), onScreenText (≤ 12 words), voiceover (spoken line), visual (shot description)), cta, hashtags (6-10, no spaces).`,
+    prompt: JSON.stringify({
+      brand: style.brainInput,
+      opportunity: {
+        title: opp.title,
+        hook: opp.hook,
+        concept: opp.concept,
+        cta: opp.cta,
+        audience: opp.targetAudience,
+        format,
+        objective: opp.objective,
+      },
+      trend: opp.trend
+        ? { title: opp.trend.title, hook: opp.trend.hook, audio: opp.trend.audio }
+        : null,
     }),
-  );
+    schema: scriptOutput,
+    ctx,
+    minCredits: 1,
+  });
   // Recompute the hybrid composition so the preview shows exactly what the final render
   // will cost in premium seconds (BR-009 + BR-011).
   const breakdown = (opp.scoreBreakdown ?? {}) as { reelPlan?: { premiumSeconds?: number } | null };
