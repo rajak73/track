@@ -96,6 +96,16 @@ describe("billing hardening", () => {
     expect(await prisma.paymentOrder.count({ where: { provider: "UNCONFIGURED" } })).toBe(0);
   });
 
+  it("does not grant credits again when switching between the free plans", async () => {
+    const before = await getCreditBalance(f.orgId);
+    for (const itemKey of ["CREATOR_FREE", "FREE", "CREATOR_FREE", "FREE"])
+      expect((await createCheckout(f.ownerId, f.orgId, { kind: "PLAN", itemKey })).free).toBe(true);
+    expect(await getCreditBalance(f.orgId)).toBe(before);
+    expect(
+      (await prisma.subscription.findUniqueOrThrow({ where: { organizationId: f.orgId } })).plan,
+    ).toBe("FREE");
+  });
+
   it("answers a correctly signed but malformed webhook with a 400", async () => {
     process.env.RAZORPAY_KEY_ID = "rzp_test_itest";
     process.env.RAZORPAY_KEY_SECRET = "itest-key-secret";
