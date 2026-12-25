@@ -121,6 +121,7 @@ export const JOB_TYPES = [
   "WHATSAPP_DIGEST",
   "PERFORMANCE_DATASET_SYNC",
   "MEDIA_CLEANUP",
+  "BILLING_RENEWAL",
 ] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 

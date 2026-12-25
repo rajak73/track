@@ -19,6 +19,7 @@ import {
   refreshBrandInsights,
   sendOpportunityDigest,
   sweepMedia,
+  renewSubscriptions,
   type ExtractionSource,
 } from "@growthos/core";
 import type { JobType } from "@growthos/shared";
@@ -48,6 +49,7 @@ export interface JobPayloads {
   WHATSAPP_DIGEST: { brandId: string; toNumber?: string };
   PERFORMANCE_DATASET_SYNC: { brandId?: string; publicationId?: string };
   MEDIA_CLEANUP: { dryRun?: boolean };
+  BILLING_RENEWAL: Record<string, never>;
 }
 
 export type JobHandler<T extends JobType> = (
@@ -153,6 +155,7 @@ export const handlers: { [K in JobType]: JobHandler<K> } = {
       dryRun: r.dryRun,
     };
   },
+  BILLING_RENEWAL: async () => ({ renewed: await renewSubscriptions() }),
   PERFORMANCE_DATASET_SYNC: async (p) => {
     if (p.publicationId) return { record: (await syncPerformanceRecord(p.publicationId))?.id };
     if (p.brandId) return { synced: await syncBrandPerformance(p.brandId) };

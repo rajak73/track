@@ -1,12 +1,14 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@growthos/db";
 import { hmacSha256Hex } from "@growthos/integrations";
+import { PLANS } from "@growthos/shared";
 import { createFixture, type Fixture } from "./test-helpers";
 import {
   completeMockCheckout,
   createCheckout,
   fulfilOrder,
   handleRazorpayWebhook,
+  renewSubscriptions,
 } from "./billing";
 import { getCreditBalance } from "./credits";
 
@@ -104,5 +106,40 @@ describe("billing hardening", () => {
     await expect(
       handleRazorpayWebhook(raw, hmacSha256Hex("itest-webhook-secret", raw)),
     ).rejects.toMatchObject({ status: 400, code: "INVALID_JSON" });
+  });
+});
+
+describe("renewal", () => {
+  const subscription = () =>
+    prisma.subscription.findUniqueOrThrow({ where: { organizationId: f.orgId } });
+
+  // Fixtures are demo workspaces, which renewal leaves alone.
+  beforeAll(() => prisma.organization.update({ where: { id: f.orgId }, data: { isDemo: false } }));
+
+  it("drops an ended paid plan to free and grants the new period's credits once", async () => {
+    await prisma.subscription.update({
+      where: { organizationId: f.orgId },
+      data: { plan: "BUSINESS", currentPeriodEnd: new Date(Date.now() - 60_000) },
+    });
+    const before = await getCreditBalance(f.orgId);
+    const now = new Date();
+
+    // Two overlapping scheduler runs.
+    await Promise.all([renewSubscriptions(now), renewSubscriptions(now)]);
+
+    const sub = await subscription();
+    expect(sub).toMatchObject({ plan: "FREE", currentPeriodStart: now });
+    expect(sub.currentPeriodEnd.getTime()).toBeGreaterThan(now.getTime());
+    expect(await getCreditBalance(f.orgId)).toBe(before + PLANS.FREE.creditsPerMonth);
+  });
+
+  it("leaves a period that has not ended alone", async () => {
+    const sub = await subscription();
+    const balance = await getCreditBalance(f.orgId);
+
+    await renewSubscriptions();
+
+    expect(await subscription()).toEqual(sub);
+    expect(await getCreditBalance(f.orgId)).toBe(balance);
   });
 });
