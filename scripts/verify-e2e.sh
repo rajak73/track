@@ -16,7 +16,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "== 1. environment preflight =="
-pnpm doctor
+pnpm run doctor # plain `pnpm doctor` is pnpm's own command
 
 echo
 echo "== 2. production build =="

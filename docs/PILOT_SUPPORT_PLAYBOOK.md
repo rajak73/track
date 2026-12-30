@@ -16,7 +16,7 @@ it down rather than working around it quietly.
 | How is she doing overall? | `/admin/pilot` → **Pilot cockpit** |
 | Did a job fail, and can I retry it? | `/admin` → **Jobs** and **Failed jobs** |
 | Was she charged for it? | `/admin` → **Cost by brand**; her own view is Billing → credit ledger |
-| Why is a provider unavailable? | `/admin` → **Provider health**, or `pnpm doctor` for the same truth with config reasons |
+| Why is a provider unavailable? | `/admin` → **Provider health**, or `pnpm run doctor` for the same truth with config reasons |
 | What needs attention right now? | `/admin` → **Operational alerts** |
 | Which post did an enquiry come from? | Her Leads list — each row links to the content it was attributed to |
 | What did a post earn? | That post → **What this earned** |
@@ -82,7 +82,7 @@ That is a real state, not a stuck one. A video render can legitimately take seve
 
 ## Storage failed / her media will not load
 
-1. `pnpm doctor` → Media storage. `DEGRADED (local-disk)` means object storage is not configured.
+1. `pnpm run doctor` → Media storage. `DEGRADED (local-disk)` means object storage is not configured.
 2. On local disk, media does not survive a restart or redeploy. **This is why object storage is a
    pilot prerequisite, not an optimisation.**
 3. A render that could not store its output fails loudly rather than recording an asset that is not
@@ -142,7 +142,7 @@ the publishing API.
 ## Something is wrong and I cannot tell what
 
 ```
-pnpm doctor            # environment, config, and every provider's real state
+pnpm run doctor        # environment, config, and every provider's real state
 pnpm check:queue       # is the queue actually draining?
 ```
 

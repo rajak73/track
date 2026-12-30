@@ -18,7 +18,7 @@ that expires in an hour; the old password stops working the moment she sets a ne
 No transactional email provider is configured. In development the link is shown on screen; in
 production nothing is sent and she is told so plainly, because "check your email" for a message
 that will never arrive is how someone loses an account. "Email delivery" appears in
-`getProviderHealth`, so the gap is visible in Connections and `pnpm doctor` rather than being
+`getProviderHealth`, so the gap is visible in Connections and `pnpm run doctor` rather than being
 discovered at the worst moment.
 
 **Status: complete.**
