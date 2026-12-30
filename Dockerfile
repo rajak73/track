@@ -35,6 +35,10 @@ RUN pnpm --filter @growthos/db generate && pnpm --filter @growthos/web build
 # --- runtime ------------------------------------------------------------------------------
 FROM base AS runtime
 ENV NODE_ENV=production
+# Reel text is drawn with system fonts (rendering/compose.ts). Without them every word comes out
+# as □□□. Noto covers Latin and every Indian script we localise to; only this stage renders.
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-core \
+  && rm -rf /var/lib/apt/lists/*
 # APP_ENV is NOT defaulted here on purpose: every deployment must state what it is, so a
 # staging container can never be mistaken for production by the boot-time config guard.
 # Run as the image's unprivileged `node` user, not root: a compromised process then cannot
