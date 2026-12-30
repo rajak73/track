@@ -112,21 +112,6 @@ export async function getCreditLedger(organizationId: string, limit = 50) {
   });
 }
 
-/** Monthly renewal: grant plan credits once per period (idempotent by period key). */
-export async function renewPlanCredits(organizationId: string) {
-  const sub = await prisma.subscription.findUnique({ where: { organizationId } });
-  if (!sub) return null;
-  const plan = PLANS[sub.plan];
-  const key = `grant:${organizationId}:${sub.currentPeriodStart.toISOString().slice(0, 10)}`;
-  return grantCredits({
-    organizationId,
-    credits: plan.creditsPerMonth,
-    reason: "PLAN_GRANT",
-    description: `${plan.name} plan credits`,
-    referenceKey: key,
-  });
-}
-
 export async function generativeVideoUsedThisPeriod(organizationId: string): Promise<number> {
   const sub = await prisma.subscription.findUnique({ where: { organizationId } });
   const since = sub?.currentPeriodStart ?? new Date(Date.now() - 30 * 864e5);
