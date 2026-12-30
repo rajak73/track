@@ -86,7 +86,7 @@ row) and in the UI (provenance badges, simulated-data banners).
 Re-checked at the end of the external-activation phase against both `.env` and the shell
 environment. **No external provider credential exists**, so no provider could be activated and
 none has made a real external request. Each row says what it would become and how to prove it.
-`pnpm doctor` prints the live version.
+`pnpm run doctor` prints the live version.
 
 | Provider | Today | With credentials | Proof command |
 |---|---|---|---|
@@ -115,7 +115,7 @@ A smoke target that prints `SKIPPED` has not been run. Nothing in this table may
 | Environment guards | **`REAL`** | Blocks seeding/resetting production |
 | Legal compliance | **`BLOCKED_EXTERNAL`** | Six drafts exist under `legal/DRAFT_*.md`, each marked "DRAFT — REQUIRES LEGAL REVIEW". The gate refuses to open until every one is marked approved by named counsel; an operator's own acknowledgement is not accepted |
 | Provider health | **`REAL`** | `getProviderHealth()` reports one of `NOT_CONFIGURED / MOCK / SANDBOX / LIVE / DEGRADED / ERROR / BLOCKED_EXTERNAL` per capability, surfaced in `/admin`. Nothing is reported live without a configured credential |
-| Configuration validation | **`REAL`** | One derivation, `validateConfig()`, shared by the boot guard, `pnpm doctor` and any status surface. Refuses half-configured providers rather than letting them read as configured and do nothing |
+| Configuration validation | **`REAL`** | One derivation, `validateConfig()`, shared by the boot guard, `pnpm run doctor` and any status surface. Refuses half-configured providers rather than letting them read as configured and do nothing |
 | Liveness / readiness | **`REAL`** | Web and worker both serve `/health/live` and `/health/ready`. Readiness covers database, storage and — when Redis is the driver — the queue. Unconfigured and externally blocked providers are listed as `degraded` and never fail the probe |
 | Job queue | **`REAL`** | Proven against a real worker process by `pnpm check:queue`: enqueue → consume, failure recorded with attempts, idempotent replay, operator visibility |
 | Backup and restore | **`REAL`** for the database, **untested** for object storage | `pnpm check:backup` dumps, restores into a throwaway database and compares row counts plus attribution integrity. Object-storage recovery has never been exercised because no object storage exists |

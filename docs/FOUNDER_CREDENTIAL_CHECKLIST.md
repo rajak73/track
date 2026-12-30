@@ -132,7 +132,7 @@ Messaging to use tracked booking links.
 5. fal.ai, only if selling premium video → pnpm smoke:provider:fal
 ```
 
-Then `pnpm doctor` and confirm every provider reads what you expect. Nothing moves to LIVE in
+Then `pnpm run doctor` and confirm every provider reads what you expect. Nothing moves to LIVE in
 [REALITY_MATRIX.md](REALITY_MATRIX.md) on the strength of a key existing — only on a passing smoke
 run.
 

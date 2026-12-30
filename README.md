@@ -96,9 +96,12 @@ The demo account is a **customer** account. The operator console at `/admin` nee
 `operator@growthos.in` (same password): a customer login must never reach other pilots' revenue,
 our cost of goods, or what each customer pays.
 
-`pnpm setup` runs install → generate → migrate → seed in one go.
+`pnpm run setup` runs install → generate → migrate → seed in one go. Write `run`: plain `pnpm setup`
+and `pnpm run doctor` are pnpm's own commands and never reach these scripts.
 
-> The Prisma CLI reads `.env` from `packages/db/.env`, and Next.js from `apps/web/.env`; both are symlinks to the root `.env`.
+> The Prisma CLI reads `.env` from `packages/db/.env`, and Next.js from `apps/web/.env`. `pnpm run setup`
+> (or `pnpm env:link` on its own) links both to the root `.env`, creating that from `.env.example` first
+> if it is missing.
 
 ## Environment variables
 
@@ -209,7 +212,7 @@ pnpm verify:full   # everything in verify, then the production-like E2E sequence
 runs Playwright, the realistic-pilot classifier, and a scratch-directory check
 (`scripts/verify-e2e.sh`). Jobs run inline during E2E, so no separate worker process is needed.
 
-Run `pnpm doctor` on its own any time the environment feels wrong — it reports free disk,
+Run `pnpm run doctor` on its own any time the environment feels wrong — it reports free disk,
 Postgres and Redis reachability, Node/pnpm versions, ffmpeg, stale scratch directories, and the
 real state of every provider. It exits non-zero on a blocking problem, which is why `verify`
 runs it first: a full disk otherwise surfaces much later as a confusing build error.
@@ -249,7 +252,7 @@ pnpm clean:temp    # remove stale GrowthOS scratch directories from the OS temp 
 A clean build plus an E2E run wants roughly 8 GB free. The two artefacts that grow without
 bound are `apps/web/.next/cache` (Next's incremental compiler cache, regularly over 1 GB) and
 GrowthOS scratch directories in `$TMPDIR`. Both are regeneratable and both have a cleanup
-command above; `pnpm doctor` warns before either becomes a problem.
+command above; `pnpm run doctor` warns before either becomes a problem.
 
 Tests clean up their own scratch directories on success, failure, exception and Ctrl-C. Only a
 `SIGKILL` (an OOM kill, say) can leave one behind, which is what `pnpm clean:temp` sweeps.

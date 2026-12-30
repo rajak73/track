@@ -69,7 +69,7 @@ the UI still reports every provider as MOCK.
 | `WORKER_HEALTH_PORT` | Worker probes default to 3001. |
 | `QUEUE_SWEEP_INTERVAL_MS` | Stranded jobs are re-dispatched every 5 minutes. |
 
-Every one of these is reported by `pnpm doctor` and on the Connections page. A missing credential
+Every one of these is reported by `pnpm run doctor` and on the Connections page. A missing credential
 degrades a capability and says so; nothing silently pretends to work.
 
 ## Health
@@ -116,7 +116,7 @@ the critical API surface. Read-only: it writes nothing.
 8. `pnpm check:queue` — proves a job enqueued by the web side is consumed by the worker, fails
    visibly, replays idempotently and stays visible to the operator. Inline execution proves none
    of that.
-9. Confirm `pnpm doctor` reports the provider states you expect, and that its config section is
+9. Confirm `pnpm run doctor` reports the provider states you expect, and that its config section is
    clean.
 10. For each credential you set, run its smoke target (`pnpm smoke:provider:<name>`). A provider
     is not activated because a key exists — only because the smoke run passed.

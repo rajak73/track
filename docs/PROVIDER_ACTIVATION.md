@@ -10,7 +10,7 @@ defect — say so rather than working around it.
 
 ## Current state
 
-Every provider is unconfigured. `pnpm doctor` prints the live version of this table; the smoke
+Every provider is unconfigured. `pnpm run doctor` prints the live version of this table; the smoke
 harness prints the same truth per credential.
 
 | Provider | State | What runs instead |

@@ -19,7 +19,7 @@ Two things are true today and you should say them out loud rather than discover 
    makes the reel, she posts it. Attribution is identical either way — that is not a workaround,
    it is the product.
 
-Run `pnpm doctor`. It prints the environment, the config state and every provider's real state in
+Run `pnpm run doctor`. It prints the environment, the config state and every provider's real state in
 one screen. If anything says FAIL, fix that before anything else.
 
 The credentials to obtain, in the order that unblocks the most, are in
@@ -46,7 +46,7 @@ pnpm smoke:provider:<name>
 ```
 
 A green line means the product works against that provider, not that the key is well-formed.
-Nothing is activated until its smoke target passes. Then re-run `pnpm doctor` and confirm the
+Nothing is activated until its smoke target passes. Then re-run `pnpm run doctor` and confirm the
 provider reads LIVE rather than MOCK.
 
 **Do not skip the LLM quality read.** A 200 from the API is not activation. Generate against a
@@ -124,7 +124,7 @@ it.
 | Was she charged for it? | `/admin` → Cost by brand. Her own view is Billing → credit ledger. A fallback render releases its premium reservation, so a failed premium generation should show no premium charge. |
 | Did the click persist? | The post's **What this earned** screen, and the salon's row in `/admin/pilot`. Clicks are recorded before the redirect, so a click that reached us is recorded even if she never came back. |
 | Which content did the enquiry come from? | Leads list — each row links to the piece of content it was attributed to. |
-| Why is a provider unavailable? | `/admin` → Provider health, and `pnpm doctor` for the same truth with the config reasons attached. |
+| Why is a provider unavailable? | `/admin` → Provider health, and `pnpm run doctor` for the same truth with the config reasons attached. |
 | She is locked out of her account | `/admin` → **Customer account recovery**. Issues a single-use link valid for an hour; hand it over on her WhatsApp number, never unverified email. |
 | Is the queue draining? | `/admin` → Jobs (anything stuck QUEUED), and the worker's `/health/ready`. A blip self-heals within five minutes; a job stranded longer than that is re-dispatched automatically. |
 

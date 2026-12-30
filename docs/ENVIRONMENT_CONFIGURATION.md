@@ -109,7 +109,7 @@ that state to the operator and, in owner-facing words, on Connections.
 
 ## 7. Where to see it
 
-- `pnpm doctor` — runs the same validation the entrypoints boot against, plus disk, Postgres,
+- `pnpm run doctor` — runs the same validation the entrypoints boot against, plus disk, Postgres,
   Redis, ffmpeg and every provider's health. Run it before anything expensive.
 - `/admin` provider health — the operator view.
 - Connections — the same truth in the owner's words.
